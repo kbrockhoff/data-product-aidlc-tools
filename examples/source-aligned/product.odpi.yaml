@@ -1,0 +1,166 @@
+# Source-aligned data product: governed access to data at its origin.
+# Endpoints and authentication are added from the platform binding on publish.
+schema: https://opendataproducts.org/v4.2/schema/odps.yaml
+version: "4.2"
+product:
+  details:
+    en:
+      name: Order Records
+      productID: order-records
+      visibility: organisation
+      status: production
+      type: raw data
+      productVersion: 2.1.0
+      versionNotes: Adds the fulfilment channel to each order line. Backward compatible.
+      created: "2025-03-10"
+      updated: "2026-11-16"
+      valueProposition: >-
+        Use every order from the order management system without building or
+        maintaining your own connection to it.
+      description: >-
+        A live copy of every order and order line, as recorded by the order
+        management system, with a documented format and a named owner. Values
+        are not corrected, deduplicated, or matched to master data. Use it as an
+        input to other data products, not for business reporting or as direct
+        context for AI agents.
+      issues: >-
+        Carries the duplicates and inconsistencies of its source. The same
+        person can appear under several customer numbers; use Customer 360 to
+        resolve them.
+      productSeries: Order to Cash
+      categories:
+        - source-aligned
+      tags:
+        - orders
+        - sales
+      useCases:
+        - useCase:
+            useCaseTitle: Input to downstream data products
+            useCaseDescription: >-
+              Data product teams build net revenue, churn features, and customer
+              briefings from one shared order feed.
+        - useCase:
+            useCaseTitle: Trace a figure to its source
+            useCaseDescription: >-
+              Data engineers compare a downstream value with the order as it was
+              originally recorded.
+      recommendedDataProducts:
+        - https://example.com/data-products/customer-360/product.odpi.yaml
+
+  productStrategy:
+    status: Active
+    startDate: "2026-01-01"
+    endDate: "2026-12-31"
+    objectives:
+      - en: Replace team-built order extracts with one governed feed
+    contributesToKPI:
+      id: KPI-DATA-001
+      name: Point-to-point extracts from core systems
+      unit: count
+      target: 5
+      direction: at_most
+      timeframe: 2026-Q4
+      frequency: quarterly
+      owner: Chief Data Officer
+    productKPIs:
+      - id: KPI-DATA-001-A
+        name: Order consumers using the product
+        unit: percent
+        target: 90
+        direction: at_least
+        frequency: monthly
+        calculation: >-
+          Systems reading orders through this product / all systems reading
+          order data * 100
+
+  contract:
+    default:
+      id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a01
+      type: ODCS
+      contractVersion: 3.2.0
+      contractURL: https://example.com/contracts/order-records
+
+  dataAccess:
+    default:
+      name:
+        en: Order tables
+      description:
+        en: Current state and change history of orders and order lines
+      outputPortType: SQL
+      documentationURL: https://example.com/docs/order-records/tables
+      contract:
+        $ref: '#/product/contract/default'
+    stream:
+      name:
+        en: Order change feed
+      description:
+        en: One event for each order created, changed, or cancelled
+      outputPortType: stream
+      format: JSON
+      documentationURL: https://example.com/docs/order-records/stream
+      contract:
+        $ref: '#/product/contract/default'
+
+  dataQuality:
+    declarative:
+      default:
+        displaytitle:
+          en: Fidelity to source
+        description:
+          en: >-
+            Measures how faithfully the product copies the source, not whether
+            the source itself is correct.
+        dimensions:
+          - dimension: coverage
+            displaytitle:
+              en: Source orders present
+            description:
+              en: Orders in the source system that are also in the product
+            objective: 100
+            unit: percentage
+            weight: 50
+          - dimension: conformity
+            displaytitle:
+              en: Records matching the documented format
+            objective: 99
+            unit: percentage
+            weight: 30
+          - dimension: timeliness
+            displaytitle:
+              en: Changes delivered within one minute
+            objective: 99
+            unit: percentage
+            weight: 20
+
+  SLA:
+    declarative:
+      default:
+        name:
+          en: Standard
+        description:
+          en: Service level for internal data teams
+        dimensions:
+          - dimension: updateFrequency
+            objective: 1
+            unit: minutes
+            weight: 50
+          - dimension: uptime
+            objective: "99.5"
+            unit: percent
+            weight: 30
+          - dimension: timeToNotify
+            description: Time to tell consumers about a confirmed problem
+            objective: 1
+            unit: hours
+            weight: 20
+        support:
+          email: order-data@example.com
+          emailServiceHours: Mon-Fri 08:00-18:00 UTC
+          documentationURL: https://example.com/docs/order-records/support
+
+  dataHolder:
+    en:
+      legalName: Example Outdoor Co.
+      businessDomain: Order Management
+      contactName: Dana Whitfield, Order Data Product Owner
+      email: order-data@example.com

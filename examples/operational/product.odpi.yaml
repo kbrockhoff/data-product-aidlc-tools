@@ -1,0 +1,191 @@
+# Operational data product: current data at the moment a decision is made.
+# Endpoints and authentication are added from the platform binding on publish.
+schema: https://opendataproducts.org/v4.2/schema/odps.yaml
+version: "4.2"
+product:
+  details:
+    en:
+      name: Live Stock Check
+      productID: live-stock-check
+      visibility: organisation
+      status: production
+      type: data-driven service
+      productVersion: 2.3.0
+      versionNotes: Adds the expected restock date when an item is out of stock.
+      created: "2025-01-20"
+      updated: "2026-11-02"
+      portfolioPriority: critical
+      governanceProfile: automated
+      valueProposition: >-
+        Know at checkout whether an item can be sold and shipped, and why not if
+        it can't.
+      description: >-
+        Returns the current sellable quantity of an item for a delivery region,
+        whether it can be sold, and a reason code if it is blocked: out of
+        stock, quality hold, recall, or shipping restriction. Sellable quantity
+        is stock on hand minus reservations and safety stock. Every consuming
+        system acts on the same status. A check does not reserve stock. If the
+        service is unavailable, callers must treat the item as unconfirmed, not
+        as available.
+      productSeries: Commerce Services
+      categories:
+        - operational
+      tags:
+        - inventory
+        - checkout
+        - real-time
+      useCases:
+        - useCase:
+            useCaseTitle: Confirm an item at checkout
+            useCaseDescription: >-
+              The online store checks each basket line before taking payment and
+              shows the reason if an item is blocked.
+        - useCase:
+            useCaseTitle: Route an order to a warehouse
+            useCaseDescription: >-
+              The fulfilment workflow picks a location that can ship the whole
+              order.
+        - useCase:
+            useCaseTitle: Stop sales during a recall
+            useCaseDescription: >-
+              Every sales channel blocks a recalled item as soon as its status
+              changes.
+
+  productStrategy:
+    status: Active
+    startDate: "2026-01-01"
+    endDate: "2026-12-31"
+    objectives:
+      - en: Stop selling items that cannot be shipped
+    contributesToKPI:
+      id: KPI-COM-001
+      name: Orders cancelled because of stock
+      unit: percent
+      target: 0.5
+      direction: at_most
+      timeframe: 2026-Q4
+      frequency: weekly
+      owner: Vice President of Digital Commerce
+    productKPIs:
+      - id: KPI-COM-001-A
+        name: Correct availability answers
+        unit: percent
+        target: 99.5
+        direction: at_least
+        frequency: daily
+        calculation: >-
+          Items confirmed as available that were then shipped from stock / all
+          items confirmed as available and ordered * 100
+    relatedKPIs:
+      - id: KPI-COM-002
+        name: Checkout conversion rate
+        description: Monitored to confirm that the check does not slow checkout
+        unit: percent
+        target: 3.2
+        direction: at_least
+
+  contract:
+    default:
+      id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a05
+      type: ODCS
+      contractVersion: 3.2.0
+      contractURL: https://example.com/contracts/live-stock-check
+    events:
+      id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a06
+      type: ODCS
+      contractVersion: 3.2.0
+      contractURL: https://example.com/contracts/live-stock-check-events
+
+  dataAccess:
+    default:
+      name:
+        en: Stock check API
+      description:
+        en: Availability, quantity, and reason code for up to 50 items per request
+      outputPortType: API
+      format: JSON
+      specification: OAS
+      documentationURL: https://example.com/docs/live-stock-check/api
+      contract:
+        $ref: '#/product/contract/default'
+    stream:
+      name:
+        en: Availability change feed
+      description:
+        en: One event each time an item becomes sellable or blocked
+      outputPortType: stream
+      format: JSON
+      documentationURL: https://example.com/docs/live-stock-check/stream
+      contract:
+        $ref: '#/product/contract/events'
+
+  dataQuality:
+    declarative:
+      default:
+        displaytitle:
+          en: Decision quality
+        description:
+          en: Measured against warehouse records and daily cycle counts
+        dimensions:
+          - dimension: timeliness
+            displaytitle:
+              en: Stock changes reflected within 5 seconds
+            objective: 99
+            unit: percentage
+            weight: 40
+          - dimension: accuracy
+            displaytitle:
+              en: Quantity matches warehouse count
+            objective: 98
+            unit: percentage
+            weight: 40
+          - dimension: completeness
+            displaytitle:
+              en: Blocked items with a reason code
+            objective: 100
+            unit: percentage
+            weight: 20
+
+  SLA:
+    declarative:
+      default:
+        name:
+          en: Checkout critical
+        description:
+          en: Supported at all hours, because an outage stops or risks sales
+        dimensions:
+          - dimension: uptime
+            objective: "99.95"
+            unit: percent
+            weight: 35
+          - dimension: responseTime
+            description: 99th percentile, measured at the service
+            objective: 100
+            unit: milliseconds
+            weight: 25
+          - dimension: updateFrequency
+            description: Time for a stock change to be reflected in responses
+            objective: 5
+            unit: seconds
+            weight: 20
+          - dimension: timeToDetect
+            objective: 1
+            unit: minutes
+            weight: 10
+          - dimension: timeToRepair
+            objective: 30
+            unit: minutes
+            weight: 10
+        support:
+          phoneNumber: "+12025550143"
+          phoneServiceHours: 24 hours a day, every day
+          email: inventory-oncall@example.com
+          emailServiceHours: Mon-Fri 08:00-18:00 UTC
+          documentationURL: https://example.com/docs/live-stock-check/support
+
+  dataHolder:
+    en:
+      legalName: Example Outdoor Co.
+      businessDomain: Supply Chain
+      contactName: Jules Okafor, Inventory Data Product Owner
+      email: inventory-data@example.com

@@ -1,0 +1,224 @@
+# Servers are added from the platform binding.
+apiVersion: v3.2.0
+kind: DataContract
+id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a03
+name: Customer 360 Restricted
+version: 3.0.0
+status: active
+domain: Customer
+tenant: Example Outdoor Co.
+
+tags:
+  - customer
+  - personal-data
+
+description:
+  purpose: >-
+    Defines the full customer record, including contact details, returned by the
+    lookup API.
+  usage: >-
+    Look up one customer at a time by customer ID or source ID. Check consents before
+    contacting the customer.
+  limitations: >-
+    For approved applications with a registered purpose. Bulk export is not supported.
+
+schema:
+  - name: customer_record
+    logicalType: object
+    physicalType: document
+    description: The full merged record for one customer
+    dataGranularityDescription: One document per customer
+    properties:
+      - name: customer_id
+        logicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        unique: true
+        classification: confidential
+        description: Persistent ID of the merged customer record
+        tags:
+          - personal-data
+          - pseudonymized
+        relationships:
+          - to: customer-360.odcs.yaml#/schema/customers_obj/properties/customer_id_prop
+      - name: customer_type
+        logicalType: string
+        required: true
+        classification: internal
+        description: Whether the customer is a person or a business
+        enum:
+          - value: person
+          - value: business
+      - name: full_name
+        logicalType: string
+        required: true
+        classification: confidential
+        description: Name of the person or business
+        tags:
+          - personal-data
+      - name: email
+        logicalType: string
+        classification: confidential
+        description: Preferred email address
+        tags:
+          - personal-data
+        quality:
+          - id: email_valid
+            type: library
+            dimension: conformity
+            description: At least 95% of email addresses have a valid format
+            metric: invalidValues
+            arguments:
+              pattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
+            mustBeLessOrEqualTo: 5
+            unit: percent
+      - name: phone
+        logicalType: string
+        classification: confidential
+        description: Preferred phone number in E.164 format
+        tags:
+          - personal-data
+        examples:
+          - '+12025550110'
+        quality:
+          - id: phone_valid
+            type: library
+            dimension: conformity
+            description: At least 95% of phone numbers have a valid format
+            metric: invalidValues
+            arguments:
+              pattern: ^\+[1-9][0-9]{1,14}$
+            mustBeLessOrEqualTo: 5
+            unit: percent
+      - name: billing_address
+        logicalType: object
+        classification: confidential
+        description: Current billing address
+        tags:
+          - personal-data
+        properties:
+          - name: street
+            logicalType: string
+            classification: confidential
+            description: Street address
+          - name: city
+            logicalType: string
+            classification: confidential
+            description: City
+          - name: postal_code
+            logicalType: string
+            classification: confidential
+            description: Postal code
+          - name: country
+            logicalType: string
+            logicalTypeOptions:
+              pattern: ^[A-Z]{2}$
+            classification: internal
+            description: ISO 3166-1 alpha-2 country code
+        quality:
+          - id: billing_address_present
+            type: library
+            dimension: completeness
+            description: At least 97% of customers have a billing address
+            metric: nullValues
+            mustBeLessOrEqualTo: 3
+            unit: percent
+      - name: account_status
+        logicalType: string
+        required: true
+        classification: internal
+        description: Status of the customer account
+        enum:
+          - value: active
+            description: Can place orders
+          - value: suspended
+            description: Temporarily blocked from ordering
+          - value: closed
+            description: Closed by the customer or the company
+      - name: consents
+        logicalType: array
+        required: true
+        classification: confidential
+        description: Consent by purpose. A missing purpose means no consent.
+        tags:
+          - personal-data
+        items:
+          logicalType: object
+          classification: confidential
+          properties:
+            - name: purpose
+              logicalType: string
+              required: true
+              classification: internal
+              description: Purpose that the consent covers
+              enum:
+                - value: email_marketing
+                - value: phone_marketing
+                - value: personalization
+                - value: ai_assisted_support
+            - name: is_granted
+              logicalType: boolean
+              required: true
+              classification: confidential
+              description: >-
+                True only if the customer has given consent and not withdrawn it
+            - name: updated_at
+              logicalType: timestamp
+              required: true
+              classification: internal
+              description: When the customer last changed this consent, in UTC
+      - name: source_ids
+        logicalType: array
+        required: true
+        classification: confidential
+        description: IDs merged into this record
+        tags:
+          - personal-data
+        items:
+          logicalType: object
+          classification: confidential
+          properties:
+            - name: source_system
+              logicalType: string
+              required: true
+              classification: internal
+              description: System that assigned the ID
+              enum:
+                - value: crm
+                - value: billing
+                - value: support
+                - value: loyalty
+            - name: source_id
+              logicalType: string
+              required: true
+              classification: confidential
+              description: Customer ID in the source system
+      - name: updated_at
+        logicalType: timestamp
+        required: true
+        classification: internal
+        description: When the merged record last changed, in UTC
+
+slaProperties:
+  - property: availability
+    value: 99.9
+    unit: percent
+  - property: responseTime
+    value: 200
+    unit: millisecond
+    description: 95th percentile for a lookup by customer ID
+  - property: frequency
+    value: 15
+    unit: minute
+    description: Time for a source change to reach the merged record
+  - property: timeToRepair
+    value: 4
+    unit: hour
+
+roles:
+  - role: customer-360-contact-reader
+    access: read
+    description: >-
+      Approved applications with a registered purpose for contact details
+    firstLevelApprovers: Customer Data Product Owner, Privacy Office

@@ -1,0 +1,122 @@
+# Servers are added from the platform binding.
+apiVersion: v3.2.0
+kind: DataContract
+id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a06
+name: Live Stock Check Events
+version: 2.0.0
+status: active
+domain: Supply Chain
+tenant: Example Outdoor Co.
+
+tags:
+  - inventory
+
+description:
+  purpose: >-
+    Defines the event sent when an item becomes sellable or blocked.
+  usage: >-
+    Keep the latest event for each product and region, using stock_changed_at.
+  limitations: >-
+    Events can be repeated. They contain no quantity, so call the API before confirming
+    a sale.
+
+schema:
+  - name: availability_changed
+    logicalType: object
+    physicalType: event
+    description: A change in whether an item can be sold in a region
+    dataGranularityDescription: One event per change
+    properties:
+      - name: event_id
+        logicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        unique: true
+        classification: internal
+        description: Unique ID of the event. Use it to discard repeated events.
+      - name: product_id
+        logicalType: string
+        required: true
+        classification: internal
+        description: Product identifier used across the company
+        examples:
+          - EOC-10427
+      - name: delivery_region
+        logicalType: string
+        required: true
+        classification: internal
+        description: ISO 3166-2 code of the delivery region
+        examples:
+          - US-CO
+      - name: is_sellable
+        logicalType: boolean
+        required: true
+        classification: internal
+        description: True if the item can now be sold and shipped to the region
+      - name: blocked_reason
+        logicalType: string
+        classification: internal
+        description: >-
+          Why the item cannot be sold. Empty only when is_sellable is true.
+        enum:
+          - value: out_of_stock
+            description: No sellable quantity is left
+          - value: quality_hold
+            description: Stock is being inspected
+          - value: recall
+            description: The product has been recalled
+          - value: shipping_restriction
+            description: The item cannot be shipped to the region
+      - name: stock_changed_at
+        logicalType: timestamp
+        required: true
+        classification: internal
+        description: When the stock or status changed, in UTC
+      - name: published_at
+        logicalType: timestamp
+        required: true
+        classification: internal
+        description: When the event was sent, in UTC
+    quality:
+      - id: event_blocked_has_reason
+        type: sql
+        dimension: completeness
+        description: Every blocked item has a reason code
+        query: |
+          SELECT COUNT(*)
+          FROM {object}
+          WHERE is_sellable = FALSE AND blocked_reason IS NULL
+        mustBe: 0
+        unit: rows
+      - id: events_on_time
+        type: sql
+        dimension: timeliness
+        description: At least 99% of events are sent within 5 seconds of the change
+        query: |
+          SELECT 100.0 * SUM(CASE WHEN published_at <= stock_changed_at + INTERVAL '5' SECOND
+                                  THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0)
+          FROM {object}
+        mustBeGreaterOrEqualTo: 99
+        unit: percent
+
+slaProperties:
+  - property: availability
+    value: 99.95
+    unit: percent
+  - property: frequency
+    value: 5
+    unit: second
+    description: Time for a stock change to be reflected
+  - property: timeToDetect
+    value: 1
+    unit: minute
+  - property: timeToRepair
+    value: 30
+    unit: minute
+
+roles:
+  - role: live-stock-check-subscriber
+    access: read
+    description: Sales channels that react to availability changes
+    firstLevelApprovers: Inventory Data Product Owner

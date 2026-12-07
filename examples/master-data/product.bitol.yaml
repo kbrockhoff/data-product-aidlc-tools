@@ -1,0 +1,73 @@
+# Technical definition of the product described in product.odpi.yaml.
+# Endpoints are added from the platform binding.
+apiVersion: v1.1.0
+kind: DataProduct
+id: customer-360
+name: Customer 360
+version: 3.0.0
+status: active
+type: aggregate
+domain: Customer
+tenant: Example Outdoor Co.
+
+tags:
+  - customer
+  - personal-data
+
+description:
+  purpose: >-
+    Matches, merges, and publishes customer records from four source systems.
+  usage: >-
+    Use the tables for joins and analysis. Use the lookup API only when contact
+    details are needed.
+  limitations: >-
+    A customer ID can be retired by a merge. Consumers that store IDs must resolve
+    them through customer_source_ids.
+
+inputPorts:
+  - name: crm-system
+    tags:
+      - source-system
+  - name: billing-system
+    tags:
+      - source-system
+  - name: support-system
+    tags:
+      - source-system
+  - name: loyalty-system
+    tags:
+      - source-system
+
+outputPorts:
+  - name: customer-tables
+    description: >-
+      Customers, source ID mapping, and consent, without contact details
+    type: SQL
+    version: 3.0.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02
+  - name: customer-lookup-api
+    description: Full record for one customer, including contact details
+    type: API
+    version: 3.0.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a03
+
+managementPorts:
+  - name: customer-360-observability
+    content: observability
+    type: rest
+    description: >-
+      Latest quality check results and service level measurements for each output
+      port
+
+support:
+  - channel: customer-data
+    url: mailto:customer-data@example.com
+    tool: email
+    scope: issues
+
+team:
+  name: Customer Data
+  members:
+    - username: morgan.ellery@example.com
+      name: Morgan Ellery
+      role: owner

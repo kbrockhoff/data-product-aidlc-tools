@@ -1,0 +1,84 @@
+# Technical definition of the product described in product.odpi.yaml.
+# Endpoints are added from the platform binding.
+apiVersion: v1.1.0
+kind: DataProduct
+id: net-revenue-by-region
+name: Net Revenue by Region
+version: 1.4.0
+status: active
+type: consumerAligned
+domain: Finance
+tenant: Example Outdoor Co.
+
+tags:
+  - revenue
+  - finance
+
+description:
+  purpose: Calculates certified net revenue once for every report.
+  usage: >-
+    Both ports return the same figures. Use SQL for analysis and the dashboard for
+    review.
+  limitations: >-
+    Not suitable for intraday monitoring, because figures are calculated once a
+    day.
+
+inputPorts:
+  - name: order-records
+    version: 2.1.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a01
+  - name: customer-360
+    version: 3.0.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02
+  - name: billing-system
+    tags:
+      - source-system
+  - name: finance-exchange-rates
+    tags:
+      - source-system
+  - name: general-ledger
+    tags:
+      - source-system
+
+outputPorts:
+  - name: net-revenue-dashboard
+    description: Net revenue by region and period
+    type: dashboard
+    version: 1.4.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a04
+    inputContracts:
+      - id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a01
+        version: 2.1.0
+      - id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02
+        version: 3.0.0
+  - name: net-revenue-view
+    description: net_revenue_daily as a queryable view
+    type: SQL
+    version: 1.4.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a04
+    inputContracts:
+      - id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a01
+        version: 2.1.0
+      - id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02
+        version: 3.0.0
+
+managementPorts:
+  - name: net-revenue-by-region-observability
+    content: observability
+    type: rest
+    description: >-
+      Latest quality check results and service level measurements for each output
+      port
+
+support:
+  - channel: finance-data
+    url: mailto:finance-data@example.com
+    tool: email
+    scope: issues
+
+team:
+  name: Finance Data
+  members:
+    - username: robin.castellan@example.com
+      name: Robin Castellan
+      role: owner

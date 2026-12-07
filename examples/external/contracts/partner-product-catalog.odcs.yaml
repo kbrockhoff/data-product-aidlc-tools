@@ -1,0 +1,269 @@
+# Servers are added from the platform binding.
+apiVersion: v3.2.0
+kind: DataContract
+id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a10
+name: Partner Product Catalog
+version: 2.0.0
+status: active
+domain: Partner Sales
+tenant: Example Outdoor Co.
+
+tags:
+  - product-catalog
+
+description:
+  purpose: >-
+    Defines the product records shared with distributors and developers.
+  usage: >-
+    Use gtin to match products with your own catalog. Retrieve records changed since
+    your last updated_at to stay up to date.
+  limitations: >-
+    Availability is an indication and does not guarantee supply. Only released products
+    are included.
+
+schema:
+  - name: products
+    logicalType: object
+    physicalType: document
+    description: A product sold through distributors
+    dataGranularityDescription: One record per product
+    properties:
+      - name: product_id
+        logicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        unique: true
+        classification: public
+        description: Example Outdoor Co. product number
+        examples:
+          - EOC-10427
+      - name: gtin
+        logicalType: string
+        logicalTypeOptions:
+          pattern: ^([0-9]{8}|[0-9]{12,14})$
+        required: true
+        unique: true
+        classification: public
+        description: >-
+          Global Trade Item Number, with 8, 12, 13, or 14 digits. Stored as text
+          to keep leading zeros.
+        quality:
+          - id: gtin_valid
+            type: library
+            dimension: conformity
+            description: Every GTIN has a valid format
+            metric: invalidValues
+            arguments:
+              pattern: ^([0-9]{8}|[0-9]{12,14})$
+            mustBe: 0
+            unit: rows
+          - id: gtin_check_digit
+            type: text
+            dimension: conformity
+            description: Every GTIN has a correct check digit.
+      - name: name
+        logicalType: string
+        required: true
+        classification: public
+        description: Product name in English
+      - name: description
+        logicalType: string
+        classification: public
+        description: Product description in English, suitable for display
+        quality:
+          - id: description_present
+            type: library
+            dimension: completeness
+            description: At least 99% of products have a description
+            metric: nullValues
+            mustBeLessOrEqualTo: 1
+            unit: percent
+      - name: category
+        logicalType: string
+        required: true
+        classification: public
+        description: Product category
+        examples:
+          - Tents
+      - name: length
+        logicalType: number
+        logicalTypeOptions:
+          exclusiveMinimum: 0
+        classification: public
+        description: Length of the packaged product, in dimension_unit
+        quality:
+          - id: length_present
+            type: library
+            dimension: completeness
+            description: At least 99% of products have a value
+            metric: nullValues
+            mustBeLessOrEqualTo: 1
+            unit: percent
+      - name: width
+        logicalType: number
+        logicalTypeOptions:
+          exclusiveMinimum: 0
+        classification: public
+        description: Width of the packaged product, in dimension_unit
+        quality:
+          - id: width_present
+            type: library
+            dimension: completeness
+            description: At least 99% of products have a value
+            metric: nullValues
+            mustBeLessOrEqualTo: 1
+            unit: percent
+      - name: height
+        logicalType: number
+        logicalTypeOptions:
+          exclusiveMinimum: 0
+        classification: public
+        description: Height of the packaged product, in dimension_unit
+        quality:
+          - id: height_present
+            type: library
+            dimension: completeness
+            description: At least 99% of products have a value
+            metric: nullValues
+            mustBeLessOrEqualTo: 1
+            unit: percent
+      - name: dimension_unit
+        logicalType: string
+        required: true
+        classification: public
+        description: Unit for length, width, and height
+        enum:
+          - value: mm
+            description: Millimeters
+      - name: weight
+        logicalType: number
+        logicalTypeOptions:
+          exclusiveMinimum: 0
+        classification: public
+        description: Weight of the packaged product, in weight_unit
+        quality:
+          - id: weight_present
+            type: library
+            dimension: completeness
+            description: At least 99% of products have a weight
+            metric: nullValues
+            mustBeLessOrEqualTo: 1
+            unit: percent
+      - name: weight_unit
+        logicalType: string
+        required: true
+        classification: public
+        description: Unit for weight
+        enum:
+          - value: g
+            description: Grams
+      - name: specifications
+        logicalType: array
+        required: true
+        classification: public
+        description: Other specifications, which vary by category
+        items:
+          logicalType: object
+          classification: public
+          properties:
+            - name: name
+              logicalType: string
+              required: true
+              classification: public
+              description: Name of the specification
+              examples:
+                - Capacity
+            - name: value
+              logicalType: string
+              required: true
+              classification: public
+              description: Value of the specification
+              examples:
+                - '4'
+            - name: unit
+              logicalType: string
+              classification: public
+              description: Unit of the value, if it has one
+              examples:
+                - persons
+      - name: safety_information
+        logicalType: string
+        classification: public
+        description: Safety text that must be displayed without changes, if any
+      - name: image_urls
+        logicalType: array
+        required: true
+        classification: public
+        description: Links to product images, main image first
+        items:
+          logicalType: string
+          classification: public
+      - name: compatible_product_ids
+        logicalType: array
+        required: true
+        classification: public
+        description: >-
+          product_id of each compatible part or accessory. Empty if there are none.
+        items:
+          logicalType: string
+          classification: public
+      - name: availability
+        logicalType: string
+        required: true
+        classification: public
+        description: Indication of current supply
+        enum:
+          - value: in_stock
+            description: Normal supply
+          - value: limited
+            description: Low supply, so orders may be delayed
+          - value: out_of_stock
+            description: Not currently available
+      - name: updated_at
+        logicalType: timestamp
+        required: true
+        classification: public
+        description: When any field in the record last changed, in UTC
+    quality:
+      - id: matches_product_master
+        type: text
+        dimension: accuracy
+        description: >-
+          At least 99% of specifications match the product master when an update
+          is published.
+        method: reconciliation
+
+slaProperties:
+  - property: availability
+    value: 99.9
+    unit: percent
+  - property: responseTime
+    value: 500
+    unit: millisecond
+    description: 95th percentile for one page of results
+    customProperties:
+      - property: outputPort
+        value: catalog-api
+  - property: frequency
+    value: 1
+    unit: hour
+    customProperties:
+      - property: outputPort
+        value: catalog-api
+  - property: frequency
+    value: 1
+    unit: day
+    customProperties:
+      - property: outputPort
+        value: daily-catalog-file
+
+roles:
+  - role: registered-developer
+    access: read
+    description: Developers who accepted the license. API only.
+    firstLevelApprovers: Automatic on registration
+  - role: distributor
+    access: read
+    description: Distributors who accepted the license. API and file.
+    firstLevelApprovers: Partner Data Product Owner

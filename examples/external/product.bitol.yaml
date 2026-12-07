@@ -1,0 +1,72 @@
+# Technical definition of the product described in product.odpi.yaml.
+# Endpoints are added from the platform binding.
+apiVersion: v1.1.0
+kind: DataProduct
+id: partner-product-catalog
+name: Partner Product Catalog
+version: 2.0.0
+status: active
+type: consumerAligned
+domain: Partner Sales
+tenant: Example Outdoor Co.
+
+tags:
+  - product-catalog
+
+description:
+  purpose: >-
+    Publishes released products from the product master in a format for use outside
+    the company.
+  usage: >-
+    Use the API to retrieve changes and the file to load the complete catalog.
+  limitations: >-
+    Availability is reduced to three levels, so that exact stock quantities are
+    never shared.
+
+inputPorts:
+  - name: product-master
+    tags:
+      - source-system
+  - name: live-stock-check
+    version: 2.3.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a05
+
+outputPorts:
+  - name: catalog-api
+    description: Search products or retrieve changes
+    type: API
+    version: 2.0.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a10
+    inputContracts:
+      - id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a05
+        version: 2.3.0
+  - name: daily-catalog-file
+    description: >-
+      Complete catalog as compressed CSV. Array fields are JSON text.
+    type: file
+    version: 2.0.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a10
+    inputContracts:
+      - id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a05
+        version: 2.3.0
+
+managementPorts:
+  - name: partner-product-catalog-observability
+    content: observability
+    type: rest
+    description: >-
+      Latest quality check results and service level measurements for each output
+      port
+
+support:
+  - channel: partner-data
+    url: mailto:partner-data@example.com
+    tool: email
+    scope: issues
+
+team:
+  name: Partner Data
+  members:
+    - username: riley.abernathy@example.com
+      name: Riley Abernathy
+      role: owner

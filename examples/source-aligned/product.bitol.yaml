@@ -1,0 +1,60 @@
+# Technical definition of the product described in product.odpi.yaml.
+# Endpoints are added from the platform binding.
+apiVersion: v1.1.0
+kind: DataProduct
+id: order-records
+name: Order Records
+version: 2.1.0
+status: active
+type: sourceAligned
+domain: Order Management
+tenant: Example Outdoor Co.
+
+tags:
+  - orders
+
+description:
+  purpose: Copies orders from the order management system as they change.
+  usage: Join to Customer 360 before counting or grouping customers.
+  limitations: >-
+    Reproduces source errors and duplicates. No business rules are applied.
+
+inputPorts:
+  - name: order-management-system
+    tags:
+      - source-system
+
+outputPorts:
+  - name: order-tables
+    description: Current orders and order lines, plus change history
+    type: SQL
+    version: 2.1.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a01
+  - name: order-change-feed
+    description: >-
+      order_changes records as events. Delivered at least once, in order for each
+      order ID.
+    type: stream
+    version: 2.1.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a01
+
+managementPorts:
+  - name: order-records-observability
+    content: observability
+    type: rest
+    description: >-
+      Latest quality check results and service level measurements for each output
+      port
+
+support:
+  - channel: order-data
+    url: mailto:order-data@example.com
+    tool: email
+    scope: issues
+
+team:
+  name: Order Data
+  members:
+    - username: dana.whitfield@example.com
+      name: Dana Whitfield
+      role: owner
