@@ -1,2 +1,3 @@
-# data-product-aidlc-tools
-Provides tooling to support data product AI-DLC.
+# Brockhoff Cloud Data Product AI-DLC Tooling
+
+Provides tools for agents and humans to systematically develop data products.
