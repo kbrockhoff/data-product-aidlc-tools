@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kbrockhoff/data-product-aidlc-tools/schemas/config/v1.json",
+  "title": "dpspec configuration (dpspec.yaml)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "version": { "const": 1 },
+    "failOn": {
+      "description": "Lowest severity that makes a command exit with findings (1).",
+      "enum": ["error", "warning", "info"],
+      "default": "error"
+    },
+    "rules": {
+      "description": "Severity overrides by rule ID. 'off' disables the rule.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z]{3}[0-9]{3}$" },
+      "additionalProperties": { "enum": ["error", "warning", "info", "off"] }
+    },
+    "suppressions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule", "path"],
+        "properties": {
+          "rule": { "type": "string", "pattern": "^[A-Z]{3}[0-9]{3}$" },
+          "path": {
+            "description": "Repository-relative file path or glob (fnmatch syntax).",
+            "type": "string",
+            "minLength": 1
+          },
+          "pointer": {
+            "description": "Optional JSON Pointer prefix inside the file.",
+            "type": "string",
+            "pattern": "^(/.*)?$"
+          },
+          "reason": { "type": "string" }
+        }
+      }
+    }
+  }
+}
