@@ -7,6 +7,8 @@
 #   write:   {file, text}       create or overwrite a file
 #   delete:  {path}             delete a file or directory
 #   copy:    {from, to}         copy a file
+#   addComponents: {}           add the valid master-data components and binding
+#                               from tests/unit/test_components.py
 # Paths are relative to the copied examples directory.
 
 cases:
@@ -216,6 +218,64 @@ cases:
     expect: [NEU005]
     ops:
       - append: {file: master-data/contracts/customer-360.odcs.yaml, text: "servers:\n  - server: prod\n    type: local\n    path: data/customers.parquet\n    format: parquet\n"}
+
+  - name: component fails its schema
+    expect: [SCH003]
+    ops:
+      - addComponents: {}
+      - replace: {file: master-data/components/nightly.component.yaml, old: "  retries:\n    attempts: 3\n", new: "  retries:\n    attempts: many\n"}
+
+  - name: binding fails its schema
+    expect: [SCH004]
+    ops:
+      - addComponents: {}
+      - replace: {file: master-data/bindings/aws-lakehouse.dev.yaml, old: "environment: dev", new: "environment: Dev Account"}
+
+  - name: link to a missing component
+    expect: [REF013, REF014]
+    ops:
+      - addComponents: {}
+      - replace: {file: master-data/product.bitol.yaml, old: "url: dpspec:components/nightly.component.yaml", new: "url: dpspec:components/nightly-run.component.yaml"}
+
+  - name: component not linked
+    expect: [REF014]
+    fails: false
+    ops:
+      - addComponents: {}
+      - replace: {file: master-data/product.bitol.yaml, old: "  - type: dpspecComponent\n    url: dpspec:components/customer-signals.component.yaml\n", new: ""}
+
+  - name: transformation code missing
+    expect: [REF015]
+    ops:
+      - addComponents: {}
+      - delete: {path: master-data/transform/customer_merge.sql}
+
+  - name: component names an unknown port
+    expect: [REF016]
+    ops:
+      - addComponents: {}
+      - replace: {file: master-data/components/customer-signals.component.yaml, old: "port: customer-lookup-api", new: "port: customer-api"}
+
+  - name: duplicate component id
+    expect: [REF017]
+    ops:
+      - addComponents: {}
+      - replace: {file: master-data/components/customer-signals.component.yaml, old: "id: customer-signals", new: "id: customer-access"}
+
+  - name: business document links a component
+    expect: [LAY011]
+    ops:
+      - addComponents: {}
+      - replace:
+          file: master-data/product.odpi.yaml
+          old: "documentationURL: https://example.com/docs/customer-360/tables"
+          new: "documentationURL: dpspec:components/nightly.component.yaml"
+
+  - name: secret written in a binding
+    expect: [NEU006]
+    ops:
+      - addComponents: {}
+      - replace: {file: master-data/bindings/aws-lakehouse.dev.yaml, old: "  tenant: customers\n", new: "  tenant: customers\n  password: hunter2\n"}
 
   - name: suppression without a reason
     expect: [CFG001]

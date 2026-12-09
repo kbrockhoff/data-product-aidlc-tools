@@ -57,13 +57,17 @@ def all_rules() -> list[Rule]:
     return [_RULES[k] for k in sorted(_RULES)]
 
 
-E, INFO = Severity.ERROR, Severity.INFO
+E, W, INFO = Severity.ERROR, Severity.WARNING, Severity.INFO
 
 register(
     Rule("SCH001", E, "File is not valid YAML",
          "The file cannot be read or parsed, or has duplicate keys."),
     Rule("SCH002", E, "Document fails its official schema",
          "The document is not valid against the pinned official JSON Schema of its standard."),
+    Rule("SCH003", E, "Component fails its schema",
+         "A components/*.component.yaml file does not match data-component/v1.json."),
+    Rule("SCH004", E, "Binding fails its schema",
+         "A bindings/*.yaml file does not match binding/v1.json."),
     Rule("STR001", E, "Document fails the strict profile",
          "The document passes the official schema but uses a field the standard does not"
          " define, or a prose-defined field in the wrong form."),
@@ -91,6 +95,17 @@ register(
          "A $ref in the business document does not resolve within the document."),
     Rule("REF012", E, "Dependency cycle",
          "Products depend on each other in a cycle through their input ports."),
+    Rule("REF013", E, "Linked component not found",
+         "A dpspecComponent authoritative definition points to a file that is not a component"
+         " of this product."),
+    Rule("REF014", W, "Component not linked",
+         "A component file is not linked from product.bitol.yaml or one of the product's"
+         " contracts."),
+    Rule("REF015", E, "Transformation code not found",
+         "A transformation's code.path does not exist inside the repository."),
+    Rule("REF016", E, "Component target not found",
+         "A component names a port, contract, schema object, or component that does not exist."),
+    Rule("REF017", E, "Duplicate component id", "Two components in a product share an id."),
     Rule("LAY001", E, "Name differs between layers",
          "The business name must equal the Bitol ODPS name."),
     Rule("LAY002", E, "Version differs between layers",
@@ -117,6 +132,8 @@ register(
     Rule("LAY010", E, "Contract standard version differs",
          "An ODPI contract profile's contractVersion is the version of the contract standard"
          " and must equal the contract's apiVersion."),
+    Rule("LAY011", E, "Business document links a component",
+         "Only the technical layer links delivery components (spec FR-005)."),
     Rule("POL001", E, "Product has no owner",
          "The Bitol ODPS team must have at least one member with role owner."),
     Rule("POL002", E, "Output port has no contract",
@@ -133,6 +150,8 @@ register(
     Rule("NEU005", E, "Contract declares servers",
          "ODCS servers are supplied from the binding by translators, not written in the"
          " contract."),
+    Rule("NEU006", E, "Secret value in binding",
+         "Bindings hold references to secrets, never their values (spec FR-009)."),
     Rule("CFG001", E, "Suppression without a reason",
          "Every suppression in dpspec.yaml needs a rule, a path, and a reason. Suppressions"
          " without a reason are ignored."),

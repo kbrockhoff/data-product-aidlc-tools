@@ -147,6 +147,10 @@ they used. SLA comparison converts units first, through a table covering
   and `secretRefs`, whose values must look like references. A value that looks
   like a secret is an error (FR-009).
 - Both schemas are published in the repository and packaged with the core.
+- The technical layer links a component with an `authoritativeDefinitions`
+  entry of type `dpspecComponent` and a url of the form
+  `dpspec:components/<name>.component.yaml`. The `dpspec:` scheme keeps the url
+  a valid absolute URI, as the standards' schemas require (`format: uri`).
 
 ### Access policy integration
 

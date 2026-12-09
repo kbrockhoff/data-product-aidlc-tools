@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kbrockhoff/data-product-aidlc-tools/schemas/binding/v1.json",
+  "title": "dpspec Binding, version 1",
+  "description": "Platform values for one target and environment (spec FR-009). Holds references to secrets, never their values. settings is validated by the target's translator.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "target", "environment", "settings"],
+  "properties": {
+    "apiVersion": { "const": "dpspec/v1" },
+    "kind": { "const": "Binding" },
+    "target": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$" },
+    "environment": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$" },
+    "description": { "type": "string" },
+    "settings": { "type": "object" },
+    "secretRefs": {
+      "description": "Named references to secrets in a secret store.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^(arn:aws[a-z-]*:secretsmanager:|arn:aws[a-z-]*:ssm:|aws-ssm:|vault:|env:|gcp-sm:|azure-kv:|op://)"
+      }
+    }
+  }
+}

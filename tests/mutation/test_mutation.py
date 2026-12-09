@@ -11,6 +11,8 @@ import yaml
 from dpspec.lint import lint
 from dpspec.rules import registry
 
+from tests.unit.test_components import add_components
+
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
 SUITE: dict[str, Any] = yaml.safe_load((Path(__file__).parent / "cases.yaml").read_text("utf-8"))
@@ -34,6 +36,8 @@ def apply(root: Path, op: dict[str, Any]) -> None:
     elif kind == "delete":
         path = root / args["path"]
         shutil.rmtree(path) if path.is_dir() else path.unlink()
+    elif kind == "addComponents":
+        add_components(root)
     elif kind == "copy":
         shutil.copy(root / args["from"], root / args["to"])
     else:

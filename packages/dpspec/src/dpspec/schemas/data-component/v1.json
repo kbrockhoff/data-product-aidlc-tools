@@ -1,0 +1,588 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kbrockhoff/data-product-aidlc-tools/schemas/data-component/v1.json",
+  "title": "dpspec DataComponent, version 1",
+  "description": "A delivery component of a data product. Components state what is needed, not how a platform does it: no cron expressions, DAG definitions, account ids, or engine settings (spec FR-004 to FR-008).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "id",
+    "type",
+    "spec"
+  ],
+  "properties": {
+    "apiVersion": {
+      "const": "dpspec/v1"
+    },
+    "kind": {
+      "const": "DataComponent"
+    },
+    "id": {
+      "$ref": "#/$defs/slug"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "transformation",
+        "schedule",
+        "storage",
+        "accessPolicy",
+        "observability"
+      ]
+    },
+    "appliesTo": {
+      "description": "Ports or contract schema objects the component is about.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/target"
+      }
+    },
+    "spec": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "transformation"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "spec": {
+            "$ref": "#/$defs/transformation"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "schedule"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "spec": {
+            "$ref": "#/$defs/schedule"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "storage"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "spec": {
+            "$ref": "#/$defs/storage"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "accessPolicy"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "spec": {
+            "$ref": "#/$defs/accessPolicy"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "observability"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "spec": {
+            "$ref": "#/$defs/observability"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,62}$"
+    },
+    "duration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "unit"
+      ],
+      "properties": {
+        "value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "unit": {
+          "enum": [
+            "second",
+            "minute",
+            "hour",
+            "day",
+            "week",
+            "month",
+            "year"
+          ]
+        }
+      }
+    },
+    "timeOfDay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "time",
+        "timezone"
+      ],
+      "properties": {
+        "time": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "description": "IANA time zone, for example UTC."
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "port": {
+          "type": "string",
+          "description": "Name of a port in product.bitol.yaml."
+        },
+        "contractId": {
+          "type": "string"
+        },
+        "object": {
+          "type": "string",
+          "description": "Schema object name in the contract."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "port"
+          ]
+        },
+        {
+          "required": [
+            "contractId"
+          ]
+        }
+      ]
+    },
+    "transformation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "inputs",
+        "outputs",
+        "engine",
+        "code"
+      ],
+      "properties": {
+        "inputs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/target"
+          }
+        },
+        "outputs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/target"
+          }
+        },
+        "engine": {
+          "enum": [
+            "sql",
+            "python",
+            "spark",
+            "dbt",
+            "flink",
+            "other"
+          ]
+        },
+        "code": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Path relative to the product directory."
+            },
+            "entrypoint": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "schedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trigger"
+      ],
+      "properties": {
+        "trigger": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "daily"
+              ],
+              "properties": {
+                "daily": {
+                  "$ref": "#/$defs/timeOfDay"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "every"
+              ],
+              "properties": {
+                "every": {
+                  "$ref": "#/$defs/duration"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "onChange"
+              ],
+              "properties": {
+                "onChange": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "$ref": "#/$defs/target"
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "continuous"
+              ],
+              "properties": {
+                "continuous": {
+                  "const": true
+                }
+              }
+            }
+          ]
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/slug"
+          },
+          "description": "Transformation component ids."
+        },
+        "dependsOn": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/target"
+          }
+        },
+        "retries": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "attempts"
+          ],
+          "properties": {
+            "attempts": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20
+            },
+            "delay": {
+              "$ref": "#/$defs/duration"
+            }
+          }
+        },
+        "freshness": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "within": {
+              "$ref": "#/$defs/duration"
+            },
+            "by": {
+              "$ref": "#/$defs/timeOfDay"
+            }
+          },
+          "minProperties": 1
+        }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tableFormat": {
+          "enum": [
+            "iceberg",
+            "delta",
+            "hudi",
+            "parquet",
+            "none"
+          ]
+        },
+        "zone": {
+          "enum": [
+            "raw",
+            "curated",
+            "consumption"
+          ]
+        },
+        "partitioning": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "property",
+              "transform"
+            ],
+            "properties": {
+              "property": {
+                "type": "string"
+              },
+              "transform": {
+                "enum": [
+                  "identity",
+                  "year",
+                  "month",
+                  "day",
+                  "hour",
+                  "bucket",
+                  "truncate"
+                ]
+              },
+              "parameter": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "retention": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "rows": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "unit"
+              ],
+              "properties": {
+                "value": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "unit": {
+                  "enum": [
+                    "second",
+                    "minute",
+                    "hour",
+                    "day",
+                    "week",
+                    "month",
+                    "year"
+                  ]
+                },
+                "element": {
+                  "type": "string",
+                  "description": "Timestamp property whose age decides when a row is removed."
+                }
+              }
+            },
+            "snapshots": {
+              "$ref": "#/$defs/duration"
+            }
+          }
+        },
+        "sizing": {
+          "enum": [
+            "xs",
+            "s",
+            "m",
+            "l",
+            "xl"
+          ]
+        }
+      },
+      "minProperties": 1
+    },
+    "accessPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sensitivity"
+      ],
+      "properties": {
+        "sensitivity": {
+          "type": "string",
+          "minLength": 1
+        },
+        "regulations": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]{1,40}$"
+          }
+        },
+        "permittedPurposes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "policies": {
+          "description": "Fine-grained policy definitions (authorization-sdlc-tools), by path relative to the product directory. dpspec treats them as opaque.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "observability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "signals"
+      ],
+      "properties": {
+        "signals": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "kind"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "freshness",
+                  "volume",
+                  "quality",
+                  "availability",
+                  "latency",
+                  "custom"
+                ]
+              },
+              "threshold": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operator",
+                  "value"
+                ],
+                "properties": {
+                  "operator": {
+                    "enum": [
+                      "<",
+                      "<=",
+                      ">",
+                      ">=",
+                      "=="
+                    ]
+                  },
+                  "value": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string"
+                  }
+                }
+              },
+              "severity": {
+                "enum": [
+                  "page",
+                  "ticket",
+                  "info"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
