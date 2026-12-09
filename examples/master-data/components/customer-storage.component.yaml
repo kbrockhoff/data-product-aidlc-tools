@@ -1,0 +1,14 @@
+# Storage needs of the customer tables.
+apiVersion: dpspec/v1
+kind: DataComponent
+id: customer-storage
+name: Customer table storage
+type: storage
+appliesTo:
+  - contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02
+spec:
+  tableFormat: iceberg
+  zone: consumption
+  retention:
+    snapshots: {value: 30, unit: day}
+  sizing: m

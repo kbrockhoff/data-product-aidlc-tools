@@ -71,3 +71,16 @@ team:
     - username: morgan.ellery@example.com
       name: Morgan Ellery
       role: owner
+
+# Delivery components (dpspec extension), linked from the technical layer only.
+authoritativeDefinitions:
+  - type: dpspecComponent
+    url: dpspec:components/customer-merge.component.yaml
+  - type: dpspecComponent
+    url: dpspec:components/customer-merge-schedule.component.yaml
+  - type: dpspecComponent
+    url: dpspec:components/customer-storage.component.yaml
+  - type: dpspecComponent
+    url: dpspec:components/customer-access.component.yaml
+  - type: dpspecComponent
+    url: dpspec:components/customer-observability.component.yaml

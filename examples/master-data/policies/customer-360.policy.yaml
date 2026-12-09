@@ -1,0 +1,6 @@
+# Placeholder for the Customer 360 fine-grained access policy.
+#
+# Fine-grained access policies, such as row filters by billing region and
+# column masks for contact details, are defined with authorization-sdlc-tools,
+# which is not implemented yet. dpspec treats this file as opaque: lint checks
+# only that it exists (ACC001) and reports that it was not validated (ACC100).

@@ -1,0 +1,13 @@
+# Platform values for the AWS lakehouse target in the development environment.
+# Settings are validated by the aws-lakehouse translator. Values are fictional.
+apiVersion: dpspec/v1
+kind: Binding
+target: aws-lakehouse
+environment: dev
+settings:
+  namePrefix: exco-dev
+  region: us-east-1
+  accountId: "111122223333"
+  tenant: customers
+  zones:
+    consumption: consumption

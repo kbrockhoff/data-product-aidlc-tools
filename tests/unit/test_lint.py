@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 from dpspec.findings import Severity
-from dpspec.lint import LintResult, lint
+from dpspec.lint import LintResult
+from dpspec.lint import lint as run_lint
 from dpspec.rules import registry
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,13 +29,25 @@ def edit(path: Path, old: str, new: str) -> None:
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
 
+def lint(root: Path) -> LintResult:
+    """Lint, leaving out ACC100.
+
+    The examples reference an access policy that cannot be validated until
+    authorization-sdlc-tools exists, so ACC100 is always reported. These tests
+    are about other rules; test_examples_lint_clean checks ACC100 itself.
+    """
+    result = run_lint(root)
+    result.findings = [f for f in result.findings if f.rule_id != "ACC100"]
+    return result
+
+
 def ids(result: LintResult) -> list[str]:
     return sorted({f.rule_id for f in result.findings})
 
 
 def test_examples_lint_clean() -> None:
-    result = lint(EXAMPLES)
-    assert result.findings == []
+    result = run_lint(EXAMPLES)
+    assert [f.rule_id for f in result.findings] == ["ACC100"]
     assert not result.failed()
 
 

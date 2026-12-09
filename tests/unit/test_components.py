@@ -1,4 +1,4 @@
-"""Components and bindings: valid documents lint clean, and links resolve."""
+"""Components and bindings of the Customer 360 acceptance product (examples/master-data)."""
 
 from __future__ import annotations
 
@@ -11,136 +11,13 @@ from dpspec.lint import lint
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
 CUSTOMER_360 = "5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02"
-
-COMPONENTS = {
-    "customer-merge": f"""\
-apiVersion: dpspec/v1
-kind: DataComponent
-id: customer-merge
-type: transformation
-description: Matches source records and merges them into one customer.
-spec:
-  inputs:
-    - port: crm-system
-    - port: billing-system
-  outputs:
-    - contractId: {CUSTOMER_360}
-      object: customers
-  engine: sql
-  code:
-    path: transform/customer_merge.sql
-""",
-    "nightly": """\
-apiVersion: dpspec/v1
-kind: DataComponent
-id: nightly
-type: schedule
-spec:
-  trigger:
-    daily: {time: "05:00", timezone: UTC}
-  runs: [customer-merge]
-  dependsOn:
-    - port: crm-system
-  retries:
-    attempts: 3
-    delay: {value: 10, unit: minute}
-  freshness:
-    by: {time: "06:00", timezone: UTC}
-""",
-    "customer-storage": f"""\
-apiVersion: dpspec/v1
-kind: DataComponent
-id: customer-storage
-type: storage
-appliesTo:
-  - contractId: {CUSTOMER_360}
-    object: customers
-spec:
-  tableFormat: iceberg
-  zone: consumption
-  partitioning:
-    - property: customer_since
-      transform: year
-  retention:
-    rows: {{value: 7, unit: year, element: customer_since}}
-    snapshots: {{value: 30, unit: day}}
-  sizing: m
-""",
-    "customer-access": f"""\
-apiVersion: dpspec/v1
-kind: DataComponent
-id: customer-access
-type: accessPolicy
-appliesTo:
-  - port: customer-tables
-  - contractId: {CUSTOMER_360}
-spec:
-  sensitivity: confidential
-  regulations: [gdpr]
-  permittedPurposes: [customer service, marketing with consent]
-  policies:
-    - path: policies/customer-360.policy.yaml
-""",
-    "customer-signals": """\
-apiVersion: dpspec/v1
-kind: DataComponent
-id: customer-signals
-type: observability
-appliesTo:
-  - port: customer-lookup-api
-spec:
-  signals:
-    - name: merge freshness
-      kind: freshness
-      threshold: {operator: "<=", value: 15, unit: minute}
-      severity: page
-    - name: daily volume
-      kind: volume
-      severity: ticket
-""",
-}
-
-BINDING = """\
-apiVersion: dpspec/v1
-kind: Binding
-target: aws-lakehouse
-environment: dev
-settings:
-  namePrefix: exco-dev
-  tenant: customers
-  region: us-east-1
-  accountId: "123456789012"
-secretRefs:
-  catalogToken: aws-ssm:/exco/dev/catalog-token
-"""
-
-
-def add_components(repo: Path) -> Path:
-    product = repo / "master-data"
-    (product / "components").mkdir()
-    for name, text in COMPONENTS.items():
-        (product / "components" / f"{name}.component.yaml").write_text(text, encoding="utf-8")
-    (product / "bindings").mkdir()
-    (product / "bindings" / "aws-lakehouse.dev.yaml").write_text(BINDING, encoding="utf-8")
-    (product / "transform").mkdir()
-    (product / "transform" / "customer_merge.sql").write_text("select 1\n", encoding="utf-8")
-    links = "".join(
-        f"  - type: dpspecComponent\n    url: dpspec:components/{name}.component.yaml\n"
-        for name in COMPONENTS
-    )
-    bitol = product / "product.bitol.yaml"
-    bitol.write_text(
-        bitol.read_text(encoding="utf-8") + "\nauthoritativeDefinitions:\n" + links,
-        encoding="utf-8",
-    )
-    return product
+PRODUCT = "master-data"
 
 
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
     target = tmp_path / "repo"
     shutil.copytree(EXAMPLES, target)
-    add_components(target)
     return target
 
 
@@ -148,15 +25,52 @@ def rules(repo: Path) -> list[str]:
     return sorted({f.rule_id for f in lint(repo).findings})
 
 
-def test_valid_components_and_binding_lint_clean(repo: Path) -> None:
+def test_acceptance_product_has_the_required_parts() -> None:
+    """Intent acceptance criterion 1: input port, two output ports, components."""
+    product = EXAMPLES / PRODUCT
+    bitol = (product / "product.bitol.yaml").read_text(encoding="utf-8")
+    assert "inputPorts:" in bitol and bitol.count("contractId:") >= 2
+    kinds = {
+        line.split(":", 1)[1].strip()
+        for path in (product / "components").glob("*.component.yaml")
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.startswith("type:")
+    }
+    assert {"transformation", "schedule", "accessPolicy"} <= kinds
+    assert sorted(p.name for p in (product / "bindings").glob("*.yaml")) == [
+        "aws-lakehouse.dev.yaml",
+        "dbt.dev.yaml",
+    ]
+    assert any((product / "tests" / "fixtures").rglob("*.csv"))
+
+
+def test_acceptance_product_lints_with_only_the_policy_warning(repo: Path) -> None:
     result = lint(repo)
-    assert result.findings == [], [(f.rule_id, f.message) for f in result.findings]
+    assert [f.rule_id for f in result.findings] == ["ACC100"], [
+        (f.rule_id, f.message) for f in result.findings
+    ]
+    assert result.findings[0].severity.value == "warning"
+    assert not result.failed()
 
 
 def test_platform_values_are_allowed_in_bindings(repo: Path) -> None:
     text = (repo / "master-data/bindings/aws-lakehouse.dev.yaml").read_text(encoding="utf-8")
-    assert "us-east-1" in text and "123456789012" in text
-    assert rules(repo) == []
+    assert "us-east-1" in text and "111122223333" in text
+    assert rules(repo) == ["ACC100"]
+
+
+def test_missing_policy_file_is_acc001(repo: Path) -> None:
+    (repo / "master-data/policies/customer-360.policy.yaml").unlink()
+    assert rules(repo) == ["ACC001"]
+
+
+def test_policy_path_outside_repository_is_acc001(repo: Path) -> None:
+    edit(
+        repo / "master-data/components/customer-access.component.yaml",
+        "path: policies/customer-360.policy.yaml",
+        "path: ../../../../etc/hosts",
+    )
+    assert rules(repo) == ["ACC001"]
 
 
 def edit(path: Path, old: str, new: str) -> None:
@@ -167,11 +81,11 @@ def edit(path: Path, old: str, new: str) -> None:
 
 def test_cron_expression_is_not_a_schedule(repo: Path) -> None:
     edit(
-        repo / "master-data/components/nightly.component.yaml",
-        '    daily: {time: "05:00", timezone: UTC}\n',
-        '    cron: "0 5 * * *"\n',
+        repo / "master-data/components/customer-merge-schedule.component.yaml",
+        "    every: {value: 5, unit: minute}\n",
+        '    cron: "*/5 * * * *"\n',
     )
-    assert rules(repo) == ["SCH003"]
+    assert rules(repo) == sorted(["ACC100", "SCH003"])
 
 
 def test_row_filter_is_not_expressible_in_access_policy(repo: Path) -> None:
@@ -180,34 +94,34 @@ def test_row_filter_is_not_expressible_in_access_policy(repo: Path) -> None:
         "  sensitivity: confidential\n",
         "  sensitivity: confidential\n  rowFilter: region = 'EU'\n",
     )
-    assert rules(repo) == ["SCH003"]
+    assert rules(repo) == sorted(["ACC100", "SCH003"])
 
 
 def test_plain_relative_link_is_accepted(repo: Path) -> None:
     edit(
         repo / "master-data/product.bitol.yaml",
-        "url: dpspec:components/nightly.component.yaml",
-        "url: components/nightly.component.yaml",
+        "url: dpspec:components/customer-merge-schedule.component.yaml",
+        "url: components/customer-merge-schedule.component.yaml",
     )
-    assert rules(repo) == []
+    assert rules(repo) == ["ACC100"]
 
 
 def test_unknown_schema_object_is_ref016(repo: Path) -> None:
     edit(
-        repo / "master-data/components/customer-storage.component.yaml",
-        "    object: customers\n",
-        "    object: clients\n",
+        repo / "master-data/components/customer-merge.component.yaml",
+        "      object: customer_consents\n",
+        "      object: consents\n",
     )
-    assert rules(repo) == ["REF016"]
+    assert rules(repo) == sorted(["ACC100", "REF016"])
 
 
 def test_unknown_transformation_in_schedule_is_ref016(repo: Path) -> None:
     edit(
-        repo / "master-data/components/nightly.component.yaml",
+        repo / "master-data/components/customer-merge-schedule.component.yaml",
         "runs: [customer-merge]",
         "runs: [x]",
     )
-    assert rules(repo) == ["REF016"]
+    assert rules(repo) == sorted(["ACC100", "REF016"])
 
 
 def test_code_path_outside_repository_is_ref015(repo: Path) -> None:
@@ -216,7 +130,7 @@ def test_code_path_outside_repository_is_ref015(repo: Path) -> None:
         "path: transform/customer_merge.sql",
         "path: ../../../../etc/hosts",
     )
-    assert rules(repo) == ["REF015"]
+    assert rules(repo) == sorted(["ACC100", "REF015"])
 
 
 @pytest.mark.parametrize(
@@ -229,13 +143,13 @@ def test_code_path_outside_repository_is_ref015(repo: Path) -> None:
 )
 def test_secrets_in_bindings(repo: Path, line: str, expected: list[str]) -> None:
     edit(repo / "master-data/bindings/aws-lakehouse.dev.yaml", "  tenant: customers\n", line)
-    assert rules(repo) == expected
+    assert rules(repo) == sorted(["ACC100", *expected])
 
 
 def test_secret_ref_must_be_a_reference(repo: Path) -> None:
     edit(
-        repo / "master-data/bindings/aws-lakehouse.dev.yaml",
-        "catalogToken: aws-ssm:/exco/dev/catalog-token",
-        "catalogToken: s3cr3t-value",
+        repo / "master-data/bindings/dbt.dev.yaml",
+        "warehousePassword: env:CUSTOMER_360_DBT_PASSWORD",
+        "warehousePassword: s3cr3t-value",
     )
-    assert rules(repo) == ["SCH004"]
+    assert rules(repo) == sorted(["ACC100", "SCH004"])

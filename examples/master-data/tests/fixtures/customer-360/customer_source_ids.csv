@@ -1,0 +1,8 @@
+source_system,source_id,customer_id
+crm,CRM-88412,C-0001
+billing,BA-100023,C-0001
+loyalty,LY-5521,C-0001
+crm,CRM-90117,C-0002
+billing,BA-100871,C-0002
+support,SUP-3310,C-0003
+crm,CRM-77001,C-0004

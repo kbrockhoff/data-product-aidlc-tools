@@ -11,8 +11,6 @@ import yaml
 from dpspec.lint import lint
 from dpspec.rules import registry
 
-from tests.unit.test_components import add_components
-
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples"
 SUITE: dict[str, Any] = yaml.safe_load((Path(__file__).parent / "cases.yaml").read_text("utf-8"))
@@ -36,8 +34,6 @@ def apply(root: Path, op: dict[str, Any]) -> None:
     elif kind == "delete":
         path = root / args["path"]
         shutil.rmtree(path) if path.is_dir() else path.unlink()
-    elif kind == "addComponents":
-        add_components(root)
     elif kind == "copy":
         shutil.copy(root / args["from"], root / args["to"])
     else:
@@ -54,6 +50,10 @@ def test_mutation_is_caught_by_exactly_the_intended_rules(
     for op in case["ops"]:
         apply(root, op)
     result = lint(root)
+    if "ACC100" not in case["expect"]:
+        # The examples reference access policies, and authorization-sdlc-tools is not
+        # available, so ACC100 is always reported. Cases ignore it unless they expect it.
+        result.findings = [f for f in result.findings if f.rule_id != "ACC100"]
     found = {f.rule_id for f in result.findings}
     assert found == set(case["expect"]), [
         (f.rule_id, f.location.file if f.location else None, f.message) for f in result.findings

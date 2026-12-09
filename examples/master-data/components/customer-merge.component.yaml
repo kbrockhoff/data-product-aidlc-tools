@@ -1,0 +1,26 @@
+# Transformation: matches records from the four source systems and merges them
+# into one record per customer.
+apiVersion: dpspec/v1
+kind: DataComponent
+id: customer-merge
+name: Customer merge
+description: >-
+  Matches source records on normalized email, phone, and billing account, and
+  writes the merged customers, their source ID mapping, and consent.
+type: transformation
+spec:
+  inputs:
+    - port: crm-system
+    - port: billing-system
+    - port: support-system
+    - port: loyalty-system
+  outputs:
+    - contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02
+      object: customers
+    - contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02
+      object: customer_source_ids
+    - contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02
+      object: customer_consents
+  engine: sql
+  code:
+    path: transform/customer_merge.sql

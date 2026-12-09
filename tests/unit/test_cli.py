@@ -23,6 +23,9 @@ runner = CliRunner()
 def repo(tmp_path: Path) -> Path:
     target = tmp_path / "repo"
     shutil.copytree(EXAMPLES, target)
+    # authorization-sdlc-tools is not available, so the examples always report the
+    # ACC100 warning. Turn it off; tests that write their own dpspec.yaml replace this.
+    (target / "dpspec.yaml").write_text("version: 1\nrules:\n  ACC100: off\n", encoding="utf-8")
     return target
 
 
@@ -62,7 +65,7 @@ def test_standards_lists_pinned_versions() -> None:
 def test_lint_examples_exits_0() -> None:
     result = runner.invoke(app, ["lint", str(EXAMPLES)])
     assert result.exit_code == EXIT_OK, result.output
-    assert "No findings" in result.stdout
+    assert "0 errors" in result.stdout and "ACC100" in result.stdout
 
 
 def test_lint_findings_exit_1_with_text(repo: Path) -> None:

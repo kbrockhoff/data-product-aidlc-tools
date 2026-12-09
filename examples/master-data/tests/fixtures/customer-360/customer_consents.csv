@@ -1,0 +1,5 @@
+customer_id,purpose,is_granted,updated_at
+C-0001,email_marketing,true,2025-12-01T10:00:00Z
+C-0001,personalization,true,2025-12-01T10:00:00Z
+C-0002,email_marketing,false,2026-02-14T09:30:00Z
+C-0004,ai_assisted_support,true,2026-07-19T15:45:00Z
