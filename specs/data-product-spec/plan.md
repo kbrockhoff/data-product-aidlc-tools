@@ -1,0 +1,396 @@
+# Implementation Plan: Data Product Specification and Translation
+
+**Spec**: [spec.md](spec.md) | **Intent**: [intent.md](intent.md)
+**Date**: 2026-12-09 | **Status**: Draft
+
+## Summary
+
+Build `dpspec`, a Python CLI that loads a product's ODPI ODPS, Bitol ODPS,
+ODCS, component, and binding files into one resolved model with source
+positions, then runs rules, diffs, tests, and translators over that model.
+Checks are rules in a registry with stable IDs. Translators are separately
+packaged plugins found through Python entry points and loaded only from an
+allow list. The MVP ships two translators, AWS lakehouse and dbt, and the
+release artifacts that `gh-aidlc-actions-workflows` installs.
+
+Work is ordered by the spec's user stories: lint and layer checks first (P1),
+then diff and translate (P2), then tests, release for the reusable workflow,
+and the third-party plugin proof (P3).
+
+## Technical Context
+
+| Item | Decision |
+| --- | --- |
+| Language | Python 3.12 or later |
+| Packaging | `uv` workspace with a lockfile. One package for the core, one per MVP translator |
+| CLI framework | Typer (on Click) |
+| YAML loading | `ruamel.yaml` in round-trip mode, which keeps line and column for every node (FR-033) |
+| Schema validation | `jsonschema` with Draft 2020-12 and Draft 7 validators, compiled once per run |
+| Internal model | Pydantic v2 models built from the validated documents |
+| Fixture engine | DuckDB, in process, for ODCS SQL quality rules on fixtures (FR-051) |
+| dbt validation | `dbt-core` with the `dbt-duckdb` adapter, running `dbt parse` on generated projects (FR-052) |
+| Terraform validation | `terraform validate` on generated AWS lakehouse output, with no backend and no credentials |
+| Testing | `pytest`, golden-file tests, and a mutation suite of deliberately broken products |
+| Lint and types | `ruff` and `pyright` in strict mode for the core |
+| Release | Versioned wheels attached to GitHub Releases, built in CI with provenance attestations (FR-074, NFR-004) |
+| Target platforms | macOS and Linux for development, `ubuntu-latest` GitHub-hosted runners for CI |
+| Performance goal | Lint of 100 products in under 30 seconds (NFR-003, SC-009) |
+
+No `principles.md` exists in this repository yet. The gates below come from
+the spec's non-functional requirements instead.
+
+## Gates
+
+| Gate | How the plan meets it |
+| --- | --- |
+| Standards unmodified (FR-002) | Official schemas are vendored byte for byte with a checksum file. The strict profile is a separate, generated schema. |
+| Offline and credential-free (FR-021, NFR-001) | Only `test --level live` and `lint --fetch` use the network. Everything else reads local files and the reference cache. |
+| Deterministic (FR-034, FR-062) | Sorted iteration everywhere, no timestamps in output, a fixed YAML and JSON emitter configuration, and golden-file tests that run twice. |
+| Fail closed (FR-065, FR-066) | The coverage report is computed before files are written. Any `unsupported` access, classification, or retention entry aborts before writing. |
+| No checks outside the CLI (FR-030, FR-071) | The reusable workflow only installs `dpspec` and calls it. Annotation output is a CLI format. |
+| Supply chain (NFR-004) | `uv.lock` is committed, actions are pinned to commit SHAs, and plugins load only from the allow list. |
+
+## Architecture
+
+```text
+             files in a product repository
+                          |
+                    [ loader ]  ruamel.yaml, keeps positions
+                          |
+               [ schema validation ]  official, then strict profile
+                          |
+                    [ resolver ]  contracts, components, ports, policies,
+                          |       pinned git references from the cache
+                          v
+                  Resolved model  (products, ports, contracts, components,
+                          |        bindings, each node with file:line)
+     +----------+---------+---------+------------+
+     |          |                   |            |
+  [ rules ]  [ diff ]           [ test ]    [ translate ]
+     |          |                   |            |
+     +----------+------- Findings --+     Files + coverage report
+                          |
+                   [ reporters ]  text, json, github
+```
+
+### Loader and resolved model
+
+- The loader reads every product directory under the given root. A directory is
+  a product when it holds `product.bitol.yaml` or `product.odpi.yaml`.
+- Each YAML node keeps its file, line, and column. Findings point to a JSON
+  Pointer in the document, which the reporter turns into a line.
+- The resolver builds an index by product ID, contract ID, and port. It then
+  links ODPI contract and access profiles to ODCS contracts and Bitol ports, and
+  components to the documents that reference them.
+- References to other repositories have the form
+  `git+https://<host>/<org>/<repo>@<tag-or-sha>#<path>`. They resolve from a
+  cache in `${XDG_CACHE_HOME}/dpspec/repos`. `lint --fetch` fills the cache. A
+  branch name is an error (FR-022).
+- The model is built once per command and shared by every rule, so 100
+  products are parsed and validated once.
+
+### Rules
+
+- Each rule is a function registered with an ID, family, default severity,
+  description, and documentation text. Rule reference pages are generated from
+  this registry (NFR-005).
+- Rule ID families:
+
+  | Prefix | Family | Spec |
+  | --- | --- | --- |
+  | `SCH` | Official schema | FR-002, FR-016 |
+  | `STR` | Strict profile | FR-016 |
+  | `REF` | References and cycles | FR-017, FR-022 |
+  | `LAY` | Layer consistency and mappings | FR-003, FR-011 to FR-015 |
+  | `POL` | Organization policy | FR-019 |
+  | `NEU` | Neutrality | FR-020 |
+  | `ACC` | Access policy references and results | FR-008, FR-024, FR-025 |
+  | `CMP` | Compatibility | FR-040 to FR-044 |
+  | `TRN` | Translation coverage and check | FR-064 to FR-067 |
+  | `TST` | Test results | FR-050 to FR-053 |
+
+- IDs are never reused. A retired rule keeps its ID, and its documentation page
+  marks it retired.
+- Configuration lives in `dpspec.yaml` at the repository root: policy rule
+  settings, severity overrides, the failure threshold, the translator allow
+  list, and suppressions. Each suppression needs `rule`, `path`, and `reason`
+  (FR-023).
+
+### Strict profile
+
+The official ODPI ODPS 4.2 schema accepts unknown nested fields. A build script
+in `tools/` generates a strict schema for each standard by adding
+`additionalProperties: false` wherever the standard defines the object's
+fields, plus fields the specification prose defines but the schema omits, such
+as `license.en`. The generated schemas are committed, and CI checks that they
+match the script's output. Strict findings use the `STR` prefix so they are
+never confused with official schema failures.
+
+### Layer mappings
+
+The status, SLA, and quality mappings in spec FR-011 to FR-013 are data, in
+`mappings.yaml` inside the core package. Lint findings cite the mapping entry
+they used. SLA comparison converts units first, through a table covering
+`millisecond` to `year` and `percent`.
+
+### Components and bindings
+
+- `schemas/data-component/v1.json` defines `kind: DataComponent` with
+  `apiVersion: dpspec/v1` and a `type` of `transformation`, `schedule`,
+  `storage`, `accessPolicy`, or `observability`. Each type has its own
+  subschema. None includes platform syntax (FR-006).
+- `accessPolicy` holds sensitivity, regulations, permitted purposes, and a list
+  of policy references. Each reference is a path inside the product repository
+  to an `authorization-sdlc-tools` definition (FR-008).
+- `schemas/binding/v1.json` defines a binding: `target`, `environment`, a
+  target-specific `settings` object validated by the translator's own schema,
+  and `secretRefs`, whose values must look like references. A value that looks
+  like a secret is an error (FR-009).
+- Both schemas are published in the repository and packaged with the core.
+
+### Access policy integration
+
+`ACC` rules check that each policy path exists and that the roles it covers
+match the contract's ODCS roles (FR-024). For content validation (FR-025),
+`dpspec` runs the `authorization-sdlc-tools` CLI when it is on `PATH`, parses
+its machine-readable output, and turns each result into an `ACC` finding. If
+the CLI is missing, lint reports `ACC100`, "policies not validated", as a
+warning. Research item R4 pins the interface down.
+
+### Diff
+
+`diff --base <ref>` loads the base version of each changed file with
+`git show <ref>:<path>`, without checking anything out, and builds a second
+model. A comparator walks contracts by ID, then schema objects and properties
+by name, and classifies each change with the FR-040 table. Business changes
+come from ODPI pricing, license, and SLA fields (FR-042). Consumers come from
+input ports in the same repository, and the report always says that other
+repositories were not checked (FR-043).
+
+### Test
+
+- **Fixture**: loads CSV or Parquet files from `tests/fixtures/<contract>/<object>`
+  into DuckDB tables named after the schema objects, and then runs each ODCS
+  quality rule. SQL rules run as written. Library rules (`nullValues`,
+  `invalidValues`, `duplicateValues`, `rowCount`) compile to SQL. Text rules are
+  reported as `not run`.
+- **Translation**: runs each MVP translator for the products under `examples/`,
+  compares with golden files in `tests/golden/`, and runs `dbt parse` and
+  `terraform validate`.
+- **Live**: runs the same compiled checks through a read-only connection given
+  by the binding. The MVP supports Athena through the AWS SDK and short-lived
+  credentials from the environment (OIDC in CI). Every query is a `SELECT`, and
+  the connection uses a role that can only read.
+
+### Translator interface
+
+```python
+class Translator(Protocol):
+    name: str                      # "aws-lakehouse"
+    version: str                   # translator package version
+    binding_schema: dict           # JSON Schema for binding.settings
+    features: list[Feature]        # what it can express, for `targets`
+
+    def translate(self, model: ResolvedProduct, binding: Binding) -> TranslationResult: ...
+
+@dataclass(frozen=True)
+class TranslationResult:
+    files: dict[PurePosixPath, bytes]   # relative output path -> content
+    coverage: list[CoverageEntry]       # feature, location, status, reason
+```
+
+- The core finds translators through the `dpspec.translators` entry point group
+  and loads only names on the allow list in `dpspec.yaml` (FR-061).
+- The core, not the translator, adds file headers (FR-063), checks coverage
+  (FR-065), writes files to a staging directory, and moves them into place only
+  if nothing failed.
+- `translate --check` runs the same steps into a temporary directory and
+  compares with the committed output (FR-067).
+- `ResolvedProduct` and `CoverageEntry` are versioned with the core. A
+  translator declares the range of interface versions it supports.
+
+### AWS lakehouse translator
+
+It writes Terraform that consumes the `terraform-aws-lakehouse` module's
+outputs and does not change the module:
+
+- One `aws_s3tables_table` per ODCS schema object, in the tenant namespace and
+  zone given by the binding and the storage component, with an Iceberg schema
+  built from the ODCS logical and physical types.
+- `aws_lakeformation_resource_lf_tags` assignments per table and column for the
+  module's vocabulary: `<prefix>-sensitivity` from ODCS classification,
+  `<prefix>-reg-<regulation>` from the access policy component, and
+  `<prefix>-domain` from the product domain.
+- The binding gives the name prefix, tenant, zone mapping, and a
+  classification-to-sensitivity map. The default map is the identity over
+  `public`, `internal`, `confidential`, and `restricted`, which matches the
+  module defaults and the examples.
+- A classification or regulation with no entry in the map is `unsupported` and
+  fails the run (FR-065, SC-005). A column with no classification gets the
+  tenant ceiling, which is the module's own fail-closed default (FR-066).
+- Retention is `approximated` through table maintenance settings where the
+  provider supports them, and `unsupported` otherwise.
+
+### dbt translator
+
+It writes a dbt project fragment:
+
+- `sources.yml` from input ports and their contracts.
+- Model property files with `contract: {enforced: true}`, column data types,
+  constraints for required and primary-key properties, and `data_tests` from
+  ODCS library quality rules.
+- Model meta with classification, plus `access` and `group` from the access
+  policy component. Fine-grained policies are not translated, and their
+  coverage entry is `unsupported` with a pointer to `authorization-sdlc-tools`.
+- Custom SQL quality rules as singular tests.
+
+### Reporters
+
+- `text`: for people. Groups findings by file.
+- `json`: one document conforming to `schemas/output/v1.json` (FR-031).
+- `github`: workflow command lines (`::error file=...,line=...::`), which the
+  reusable workflow uses to annotate pull requests.
+
+Exit codes are `0` with no findings at or above the threshold, `1` with
+findings, and `2` for tool or usage errors (FR-032).
+
+## Project Structure
+
+```text
+pyproject.toml                    # uv workspace root
+uv.lock
+dpspec.yaml                       # this repository's own configuration
+packages/
+  dpspec/                         # core: CLI, loader, rules, diff, test, translate API
+    src/dpspec/
+      cli.py
+      config.py
+      model/                      # loader, positions, resolver, reference cache
+      rules/                      # one module per rule family
+      mappings.yaml
+      diff/
+      testing/                    # fixture and live runners
+      translate/                  # interface, registry, coverage, headers, check
+      report/                     # text, json, github
+      schemas/                    # vendored official, strict, component, binding, output
+  dpspec-aws-lakehouse/           # MVP translator
+  dpspec-dbt/                     # MVP translator
+tools/
+  build_strict_schemas.py
+  vendor_schemas.py               # fetch pinned versions, write checksums
+  gen_docs.py                     # rule, extension, and translator reference pages
+examples/                         # fictional products, extended in phase 2
+tests/
+  unit/
+  mutation/                       # one broken copy per rule family
+  golden/                         # expected translator output
+  third_party/                    # sample out-of-tree translator (SC-006)
+docs/
+  reference/                      # generated
+  adopting.md                     # for product repositories and the workflow
+.github/workflows/
+  ci.yml
+  release.yml
+```
+
+## Phases
+
+Each phase ends with something usable and its own pull request.
+
+### Phase 0: Research
+
+| ID | Question | Output |
+| --- | --- | --- |
+| R1 | Can `datacontract-cli` lint and test ODCS 3.2.0 here, and is wrapping it cheaper than our own fixture runner? | A decision and a short write-up. If adopted, it is used for `test` only. Lint stays native, because it needs our positions and rule IDs. |
+| R2 | Which official schema files and draft versions do the three standards publish at the pinned versions? | `tools/vendor_schemas.py` and checksums |
+| R3 | Does the AWS provider version used by `terraform-aws-lakehouse` support Iceberg schemas on `aws_s3tables_table`, and LF-tags on its tables and columns? | A supported-feature table for the translator |
+| R4 | How does `authorization-sdlc-tools` name policy files, state covered roles, and report validation from the command line? | An interface note and an `ACC` rule design. Without it, FR-024 can check only that the path exists. |
+| R5 | Which dbt-core version to pin, and how `data_tests` and model contracts handle the ODCS logical types | A type mapping table |
+
+### Phase 1: Lint core (US1, P1)
+
+- Workspace, CI skeleton, vendored schemas, strict profile build.
+- Loader with positions, resolver, `REF` rules, and cycle detection.
+- `SCH`, `STR`, `POL`, and `NEU` rules, the configuration file, and
+  suppressions.
+- `init`, `lint`, and the three reporters, plus the output JSON Schema.
+- Done when all seven examples lint clean (SC-001), the mutation suite catches
+  one fault per rule family (SC-010), and `init` output lints clean.
+
+### Phase 2: Layers, components, and access (US2, P1)
+
+- `mappings.yaml` and the `LAY` rules.
+- Component and binding schemas, and component links from the technical layer.
+- `ACC` rules, with R4's result.
+- Extend `examples/master-data` (Customer 360) into the acceptance product:
+  it already has input ports and two contract-backed output ports, and it
+  gains transformation, schedule, storage, and access policy components, two
+  bindings, a placeholder policy file, and fixtures.
+- Done when spec user story 2's scenarios pass and the extended example meets
+  the first half of SC-002.
+
+### Phase 3: Compatibility (US3, P2)
+
+- Base-ref model loading, the comparator, business-change reporting, and the
+  consumer list.
+- Done when each FR-040 change kind is classified correctly with and without a
+  major version increment.
+
+### Phase 4: Translation (US4, P2)
+
+- Translator interface, registry, allow list, staging, headers, coverage, and
+  `--check`. `targets`.
+- AWS lakehouse and dbt translators, golden files, and validator runs.
+- Done when SC-002, SC-004, SC-005, and SC-008 pass.
+
+### Phase 5: Tests (US5, P3)
+
+- Fixture runner (or `datacontract-cli`, per R1), then the live runner for
+  Athena.
+- Done when spec user story 5's scenarios pass on the acceptance product and a
+  non-production account.
+
+### Phase 6: Release and adoption (US6, P3)
+
+- `release.yml` builds and attests the wheels and attaches them to a GitHub
+  Release.
+- `docs/adopting.md` documents installing a pinned release, the `github`
+  reporter, exit codes, and the configuration file, for
+  `gh-aidlc-actions-workflows` to use (FR-074).
+- The reusable workflow itself is built in `gh-aidlc-actions-workflows` as a
+  separate piece of work. SC-007 is checked there.
+
+### Phase 7: Third-party translator (US7, P3)
+
+- `tests/third_party/` holds a translator package installed from outside the
+  workspace. CI installs it, adds it to the allow list, and runs it.
+- Done when SC-006 passes, and a translator missing from the allow list is not
+  loaded.
+
+## Testing Strategy
+
+| Level | What | Where |
+| --- | --- | --- |
+| Unit | Loader positions, resolver, each rule, unit conversion, comparator | `tests/unit` |
+| Mutation | One broken product per rule family, each caught by exactly the intended rule | `tests/mutation` |
+| Golden | Translator output for every example and binding, run twice for byte equality | `tests/golden` |
+| Validator | `dbt parse` and `terraform validate` on golden output | CI |
+| Performance | 100 generated products, lint timed on a GitHub-hosted runner | CI, weekly and on release |
+| Live | Live tests against a non-production account | Manual or scheduled workflow |
+
+## Risks
+
+| Risk | Mitigation |
+| --- | --- |
+| Standards publish patch releases that change schemas | Vendored and pinned. Upgrades go through `tools/vendor_schemas.py` and review (NFR-006). |
+| `authorization-sdlc-tools` has no stable CLI or machine-readable output | R4 first. Until it does, FR-025 falls back to the `ACC100` warning. |
+| The AWS provider cannot set Iceberg schemas or column LF-tags on S3 Tables | R3 first. Report gaps as `unsupported`, which fails closed rather than writing partial grants. |
+| Strict profile rejects valid documents that use fields only the prose defines | Prose fields are listed explicitly in the build script, and each has a test. |
+| Line numbers lost for findings in deeply nested or anchored YAML | Fall back to the nearest parent node with a position. Test with anchors and aliases. |
+| Lint is too slow at 100 products | Compile validators once and build the model once. The weekly performance job catches regressions. |
+
+## Out of Scope for This Plan
+
+The reusable workflow (built in `gh-aidlc-actions-workflows`), policy formats
+and their translation (`authorization-sdlc-tools`), a contract registry, and
+the later-phase targets listed in the spec.
