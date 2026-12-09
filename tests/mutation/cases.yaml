@@ -18,7 +18,7 @@ cases:
   - name: value fails the official schema
     expect: [SCH002]
     ops:
-      - replace: {file: master-data/product.bitol.yaml, old: "status: active", new: "status: 42"}
+      - replace: {file: master-data/product.bitol.yaml, old: "kind: DataProduct", new: "kind: 42"}
 
   - name: misspelled nested key passes only the official schema
     expect: [STR001]
@@ -37,14 +37,16 @@ cases:
     expect: [REF002]
     ops:
       - replace: {file: operational/product.bitol.yaml, old: "\nid: live-stock-check\n", new: "\nid: net-revenue-by-region\n"}
+      - replace: {file: operational/product.odpi.yaml, old: "productID: live-stock-check", new: "productID: net-revenue-by-region"}
 
   - name: duplicate contract id
     expect: [REF003]
     ops:
       - copy: {from: master-data/contracts/customer-360.odcs.yaml, to: analytical/contracts/copy.odcs.yaml}
 
+  # The owned contract is then exposed by no port, which LAY007 also reports.
   - name: output port names a missing contract
-    expect: [REF004]
+    expect: [REF004, LAY007]
     ops:
       - replace:
           file: operational/product.bitol.yaml
@@ -52,7 +54,7 @@ cases:
           new: "contractId: 00000000-0000-0000-0000-000000000000"
 
   - name: output port exposes another product's contract
-    expect: [REF005]
+    expect: [REF005, LAY007]
     ops:
       - replace:
           file: operational/product.bitol.yaml
@@ -116,13 +118,69 @@ cases:
                 version: 1.4.0
                 contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a04
 
+  - name: business name differs from technical name
+    expect: [LAY001]
+    ops:
+      - replace: {file: master-data/product.bitol.yaml, old: "\nname: Customer 360\n", new: "\nname: Customer Hub\n"}
+
+  - name: business version differs from technical version
+    expect: [LAY002]
+    ops:
+      - replace: {file: master-data/product.bitol.yaml, old: "\nversion: 3.0.0\n", new: "\nversion: 3.0.1\n"}
+
+  - name: technical status does not follow the status mapping
+    expect: [LAY003]
+    ops:
+      - replace: {file: master-data/product.bitol.yaml, old: "\nstatus: active\n", new: "\nstatus: draft\n"}
+
+  - name: business product id differs from technical id
+    expect: [LAY004]
+    ops:
+      - replace: {file: master-data/product.odpi.yaml, old: "productID: customer-360", new: "productID: customer-hub"}
+
+  - name: offered uptime stronger than the contract
+    expect: [LAY005]
+    ops:
+      - replace: {file: operational/product.odpi.yaml, old: 'objective: "99.95"', new: 'objective: "99.99"'}
+
+  - name: offered data quality dimension without a contract rule
+    expect: [LAY006]
+    ops:
+      - replace: {file: operational/product.odpi.yaml, old: "- dimension: timeliness", new: "- dimension: coverage"}
+
+  - name: access profile offers a contract no output port declares
+    expect: [LAY007]
+    ops:
+      - copy: {from: operational/contracts/live-stock-check-events.odcs.yaml, to: operational/contracts/unexposed.odcs.yaml}
+      - replace: {file: operational/contracts/unexposed.odcs.yaml, old: "id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a06", new: "id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a99"}
+      - replace: {file: operational/product.odpi.yaml, old: "id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a06", new: "id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a99"}
+
+  - name: endpoint written in the business document
+    expect: [LAY008]
+    ops:
+      - replace: {file: master-data/product.odpi.yaml, old: "      outputPortType: SQL\n", new: "      outputPortType: SQL\n      accessURL: https://example.com/sql\n"}
+
+  - name: SLA dimension without a mapping needs review
+    expect: [LAY009]
+    fails: false
+    ops:
+      - replace:
+          file: operational/product.odpi.yaml
+          old: "          - dimension: uptime\n"
+          new: "          - dimension: latency\n            objective: 5\n            unit: seconds\n            weight: 0\n          - dimension: uptime\n"
+
+  - name: contract profile declares the wrong standard version
+    expect: [LAY010]
+    ops:
+      - replace: {file: master-data/product.odpi.yaml, old: "contractVersion: 3.2.0", new: "contractVersion: 3.1.0"}
+
   - name: product without owner
     expect: [POL001]
     ops:
       - replace: {file: master-data/product.bitol.yaml, old: "role: owner", new: "role: steward"}
 
   - name: output port without contract
-    expect: [POL002]
+    expect: [POL002, LAY007]
     ops:
       - replace: {file: operational/product.bitol.yaml, old: "    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a06\n", new: ""}
 

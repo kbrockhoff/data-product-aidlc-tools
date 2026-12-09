@@ -27,7 +27,7 @@ product:
     default:
       id: {contract_id}
       type: ODCS
-      contractVersion: 0.1.0
+      contractVersion: 3.2.0
   dataAccess:
     default:
       name:

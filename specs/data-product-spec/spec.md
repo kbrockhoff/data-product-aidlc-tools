@@ -4,7 +4,7 @@
 **Created**: 2026-12-09
 **Status**: Draft (clarified 2026-12-09: questions 5, 6, and 7; amended
 2026-12-09: `authorization-sdlc-tools` not yet implemented, FR-024 role check
-deferred)
+deferred; amended 2026-12-09: FR-014 coverage and port-scoped SLA values)
 **Input**: [intent.md](intent.md) (draft, 2026-12-07)
 
 ## Overview
@@ -329,9 +329,17 @@ install it from an allow list.
   be backed by at least one ODCS quality rule with the same dimension, where
   ODPI `validity` maps to ODCS `conformity` and all other names map to
   themselves.
-- **FR-014**: When an SLA profile applies to every port, the offer MUST hold for
-  every relevant contract. When it applies to one access profile, it MUST hold
-  for that profile's contract.
+- **FR-014**: The profile named `default` covers every contract exposed through
+  an access profile. Another profile covers the contracts of the access
+  profiles it is bound to, wherever the business document places an `SLA` or
+  `dataQuality` reference next to an `access` reference, such as in a pricing
+  plan offering. A contract is relevant to an offered SLA dimension when it
+  states the mapped SLA property, and at least one covered contract MUST state
+  it. A value that applies to the whole contract MUST meet the offer. Values
+  scoped to an output port (an `outputPort` custom property) MUST all meet a
+  `default` offer, and at least one MUST meet the offer of a bound profile,
+  because the business document does not name the port behind an access
+  profile.
 - **FR-015**: Name and product version MUST match between layers, and the
   business document MUST NOT contain schema, endpoints, servers, or
   authentication details.

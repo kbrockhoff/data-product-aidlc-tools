@@ -54,7 +54,7 @@ def test_mutation_is_caught_by_exactly_the_intended_rules(
     assert found == set(case["expect"]), [
         (f.rule_id, f.location.file if f.location else None, f.message) for f in result.findings
     ]
-    assert result.failed()
+    assert result.failed() is case.get("fails", True)
     for finding in result.findings:
         assert finding.location is not None and finding.location.line, finding
 

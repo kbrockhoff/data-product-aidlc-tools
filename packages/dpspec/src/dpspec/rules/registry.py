@@ -57,7 +57,7 @@ def all_rules() -> list[Rule]:
     return [_RULES[k] for k in sorted(_RULES)]
 
 
-E = Severity.ERROR
+E, INFO = Severity.ERROR, Severity.INFO
 
 register(
     Rule("SCH001", E, "File is not valid YAML",
@@ -91,6 +91,32 @@ register(
          "A $ref in the business document does not resolve within the document."),
     Rule("REF012", E, "Dependency cycle",
          "Products depend on each other in a cycle through their input ports."),
+    Rule("LAY001", E, "Name differs between layers",
+         "The business name must equal the Bitol ODPS name."),
+    Rule("LAY002", E, "Version differs between layers",
+         "ODPI productVersion must equal the Bitol ODPS version, which is authoritative."),
+    Rule("LAY003", E, "Status does not follow the status mapping",
+         "The Bitol ODPS status and each owned contract's status must equal the mapped ODPI"
+         " status (mappings.yaml status, spec FR-011)."),
+    Rule("LAY004", E, "Product id differs between layers",
+         "ODPI productID must equal the Bitol ODPS id."),
+    Rule("LAY005", E, "Offered SLA is stronger than the contract",
+         "Each offered SLA dimension must be guaranteed by an equal or stronger SLA property"
+         " in every contract it covers (spec FR-012, FR-014)."),
+    Rule("LAY006", E, "Offered data quality is not tested",
+         "Each offered data quality dimension must be backed by an ODCS quality rule with the"
+         " mapped dimension (spec FR-013)."),
+    Rule("LAY007", E, "Business document offers an undeclared output port",
+         "An access profile may expose only contracts declared on Bitol output ports"
+         " (spec FR-003)."),
+    Rule("LAY008", E, "Business document holds technical or platform content",
+         "Schemas belong in contracts; endpoints and authentication come from the binding"
+         " (spec FR-015)."),
+    Rule("LAY009", INFO, "SLA dimension needs manual review",
+         "The offered SLA dimension has no automatic mapping to a contract SLA property."),
+    Rule("LAY010", E, "Contract standard version differs",
+         "An ODPI contract profile's contractVersion is the version of the contract standard"
+         " and must equal the contract's apiVersion."),
     Rule("POL001", E, "Product has no owner",
          "The Bitol ODPS team must have at least one member with role owner."),
     Rule("POL002", E, "Output port has no contract",
