@@ -25,10 +25,10 @@ and the third-party plugin proof (P3).
 | Packaging | `uv` workspace with a lockfile. One package for the core, one per MVP translator |
 | CLI framework | Typer (on Click) |
 | YAML loading | `ruamel.yaml` in round-trip mode, which keeps line and column for every node (FR-033) |
-| Schema validation | `jsonschema` with Draft 2020-12 and Draft 7 validators, compiled once per run |
+| Schema validation | `jsonschema` with Draft 2020-12 (ODPI ODPS) and Draft 2019-09 (Bitol ODPS, ODCS) validators, compiled once per run (research R2) |
 | Internal model | Pydantic v2 models built from the validated documents |
-| Fixture engine | DuckDB, in process, for ODCS SQL quality rules on fixtures (FR-051) |
-| dbt validation | `dbt-core` with the `dbt-duckdb` adapter, running `dbt parse` on generated projects (FR-052) |
+| Test runner | `datacontract-cli[duckdb,athena]~=1.2.12` behind an internal runner interface, with DuckDB for fixtures (FR-051) and Athena for live tests (research R1) |
+| dbt validation | `dbt-core~=1.12.8` with `dbt-duckdb~=1.11.1`, running `dbt parse` on generated projects (FR-052, research R5) |
 | Terraform validation | `terraform validate` on generated AWS lakehouse output, with no backend and no credentials |
 | Testing | `pytest`, golden-file tests, and a mutation suite of deliberately broken products |
 | Lint and types | `ruff` and `pyright` in strict mode for the core |
@@ -155,7 +155,9 @@ match the contract's ODCS roles (FR-024). For content validation (FR-025),
 `dpspec` runs the `authorization-sdlc-tools` CLI when it is on `PATH`, parses
 its machine-readable output, and turns each result into an `ACC` finding. If
 the CLI is missing, lint reports `ACC100`, "policies not validated", as a
-warning. Research item R4 pins the interface down.
+warning. `authorization-sdlc-tools` is not implemented yet, so the MVP
+implements only the path check and `ACC100`. The role match and the call to
+its CLI wait for research item R4, which is deferred until it exists.
 
 ### Diff
 
@@ -169,34 +171,36 @@ repositories were not checked (FR-043).
 
 ### Test
 
-- **Fixture**: loads CSV or Parquet files from `tests/fixtures/<contract>/<object>`
-  into DuckDB tables named after the schema objects, and then runs each ODCS
-  quality rule. SQL rules run as written. Library rules (`nullValues`,
-  `invalidValues`, `duplicateValues`, `rowCount`) compile to SQL. Text rules are
-  reported as `not run`.
+- **Fixture**: points `datacontract-cli` at CSV or Parquet files in
+  `tests/fixtures/<contract>/<object>` with a local DuckDB server, runs the
+  contract's quality rules, and maps each check to a finding by its
+  `qualityId`. Rules without an `id`, `text` rules, non-native `custom` rules,
+  and rules hit by datacontract-cli#1876 are reported as `not run` (research
+  R1).
 - **Translation**: runs each MVP translator for the products under `examples/`,
   compares with golden files in `tests/golden/`, and runs `dbt parse` and
   `terraform validate`.
-- **Live**: runs the same compiled checks through a read-only connection given
-  by the binding. The MVP supports Athena through the AWS SDK and short-lived
-  credentials from the environment (OIDC in CI). Every query is a `SELECT`, and
-  the connection uses a role that can only read.
+- **Live**: runs the same checks against Athena with short-lived credentials
+  from the environment (OIDC in CI). The role reads product data only, and
+  writes only to the query result location named in the binding. No product
+  data is changed.
 
 ### Translator interface
 
 ```python
 class Translator(Protocol):
-    name: str                      # "aws-lakehouse"
-    version: str                   # translator package version
-    binding_schema: dict           # JSON Schema for binding.settings
-    features: list[Feature]        # what it can express, for `targets`
+    name: str  # "aws-lakehouse"
+    version: str  # translator package version
+    binding_schema: dict  # JSON Schema for binding.settings
+    features: list[Feature]  # what it can express, for `targets`
 
     def translate(self, model: ResolvedProduct, binding: Binding) -> TranslationResult: ...
 
+
 @dataclass(frozen=True)
 class TranslationResult:
-    files: dict[PurePosixPath, bytes]   # relative output path -> content
-    coverage: list[CoverageEntry]       # feature, location, status, reason
+    files: dict[PurePosixPath, bytes]  # relative output path -> content
+    coverage: list[CoverageEntry]  # feature, location, status, reason
 ```
 
 - The core finds translators through the `dpspec.translators` entry point group
@@ -216,11 +220,17 @@ outputs and does not change the module:
 
 - One `aws_s3tables_table` per ODCS schema object, in the tenant namespace and
   zone given by the binding and the storage component, with an Iceberg schema
-  built from the ODCS logical and physical types.
-- `aws_lakeformation_resource_lf_tags` assignments per table and column for the
-  module's vocabulary: `<prefix>-sensitivity` from ODCS classification,
-  `<prefix>-reg-<regulation>` from the access policy component, and
-  `<prefix>-domain` from the product domain.
+  built from the ODCS logical and physical types. Each table has
+  `prevent_destroy` and ignores later `metadata` changes, because the provider
+  replaces a table on any schema change (research R3).
+- `aws_lakeformation_resource_lf_tag` (singular) assignments per column and
+  table for the module's vocabulary: `<prefix>-sensitivity` from ODCS
+  classification, `<prefix>-reg-<regulation>` from the access policy component,
+  and `<prefix>-domain` from the product domain. The table tag is the most
+  restrictive column value. The plural resource is never used, because it
+  removes tags set by others.
+- Nested types, partitioning, and sort order are `unsupported` in this target
+  for now, and schema evolution is `approximated`.
 - The binding gives the name prefix, tenant, zone mapping, and a
   classification-to-sensitivity map. The default map is the identity over
   `public`, `internal`, `confidential`, and `restricted`, which matches the
@@ -228,8 +238,8 @@ outputs and does not change the module:
 - A classification or regulation with no entry in the map is `unsupported` and
   fails the run (FR-065, SC-005). A column with no classification gets the
   tenant ceiling, which is the module's own fail-closed default (FR-066).
-- Retention is `approximated` through table maintenance settings where the
-  provider supports them, and `unsupported` otherwise.
+- Snapshot retention is `approximated` through table snapshot management.
+  Row-level retention is `unsupported`, which fails the run.
 
 ### dbt translator
 
@@ -243,6 +253,10 @@ It writes a dbt project fragment:
   policy component. Fine-grained policies are not translated, and their
   coverage entry is `unsupported` with a pointer to `authorization-sdlc-tools`.
 - Custom SQL quality rules as singular tests.
+- Generated YAML follows dbt 1.12 rules: settings under `config:`, `data_tests:`
+  with `arguments:`. Quality metrics map to built-in tests where possible, and
+  to a small set of generic tests the translator writes into the project,
+  including one for percentage thresholds (research R5).
 
 ### Reporters
 
@@ -321,7 +335,8 @@ Each phase ends with something usable and its own pull request.
 
 - `mappings.yaml` and the `LAY` rules.
 - Component and binding schemas, and component links from the technical layer.
-- `ACC` rules, with R4's result.
+- `ACC` rules: policy path checks and the `ACC100` warning. The role match and
+  validation call wait for R4.
 - Extend `examples/master-data` (Customer 360) into the acceptance product:
   it already has input ports and two contract-backed output ports, and it
   gains transformation, schedule, storage, and access policy components, two
@@ -383,7 +398,7 @@ Each phase ends with something usable and its own pull request.
 | Risk | Mitigation |
 | --- | --- |
 | Standards publish patch releases that change schemas | Vendored and pinned. Upgrades go through `tools/vendor_schemas.py` and review (NFR-006). |
-| `authorization-sdlc-tools` has no stable CLI or machine-readable output | R4 first. Until it does, FR-025 falls back to the `ACC100` warning. |
+| `authorization-sdlc-tools` is not implemented yet, and may not offer a machine-readable CLI | R4 is deferred until it exists. Meanwhile, policy files are opaque to `dpspec`, and FR-025 falls back to the `ACC100` warning. |
 | The AWS provider cannot set Iceberg schemas or column LF-tags on S3 Tables | R3 first. Report gaps as `unsupported`, which fails closed rather than writing partial grants. |
 | Strict profile rejects valid documents that use fields only the prose defines | Prose fields are listed explicitly in the build script, and each has a test. |
 | Line numbers lost for findings in deeply nested or anchored YAML | Fall back to the nearest parent node with a position. Test with anchors and aliases. |

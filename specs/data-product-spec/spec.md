@@ -2,7 +2,9 @@
 
 **Spec ID**: `data-product-spec`
 **Created**: 2026-12-09
-**Status**: Draft (clarified 2026-12-09: questions 5, 6, and 7)
+**Status**: Draft (clarified 2026-12-09: questions 5, 6, and 7; amended
+2026-12-09: `authorization-sdlc-tools` not yet implemented, FR-024 role check
+deferred)
 **Input**: [intent.md](intent.md) (draft, 2026-12-07)
 
 ## Overview
@@ -358,8 +360,9 @@ install it from an allow list.
 - **FR-023**: A finding MUST be suppressible only with a recorded reason, in the
   repository, and the suppression MUST be listed in JSON output.
 - **FR-024**: Lint MUST check that each access policy reference resolves to a
-  policy definition file in the same repository, and that the roles the
-  policy covers match the ODCS roles in the contract.
+  policy definition file in the same repository. Once `authorization-sdlc-tools`
+  defines how a policy states the roles it covers, lint MUST also check that
+  those roles match the ODCS roles in the contract.
 - **FR-025**: Lint MUST NOT validate the contents of policy definitions itself.
   Where `authorization-sdlc-tools` is installed, lint MUST call it to validate
   the referenced policies and report its results as findings with their own
@@ -531,9 +534,10 @@ install it from an allow list.
   repository.
 - Product repositories can read each other's repositories at pinned versions
   in CI.
-- Access policy definitions are files in the product repository that state
-  which roles they cover, and `authorization-sdlc-tools` can validate them from
-  the command line.
+- `authorization-sdlc-tools` is not implemented yet (2026-12-09). Until it is,
+  lint checks only that policy files exist and reports them as not validated
+  (FR-025). When it is built, it is expected to let a policy file state which
+  roles it covers and to validate policies from the command line.
 
 ## Out of Scope
 
