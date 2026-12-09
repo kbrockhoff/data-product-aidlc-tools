@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kbrockhoff/data-product-aidlc-tools/schemas/output/v1.json",
+  "title": "dpspec JSON output, version 1",
+  "description": "Output of `dpspec <command> --format json`. Fields are only added in minor releases; removing or changing one needs a new major version (spec FR-031, FR-074).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "tool", "command", "summary", "findings", "suppressed"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "const": "dpspec" },
+        "version": { "type": "string" }
+      }
+    },
+    "command": { "type": "string" },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error", "warning", "info", "suppressed", "failOn", "failed"],
+      "properties": {
+        "error": { "type": "integer", "minimum": 0 },
+        "warning": { "type": "integer", "minimum": 0 },
+        "info": { "type": "integer", "minimum": 0 },
+        "suppressed": { "type": "integer", "minimum": 0 },
+        "failOn": { "enum": ["error", "warning", "info"] },
+        "failed": { "type": "boolean" }
+      }
+    },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "suppressed": {
+      "type": "array",
+      "items": {
+        "allOf": [{ "$ref": "#/$defs/finding" }],
+        "required": ["suppression"],
+        "properties": {
+          "suppression": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["reason", "file", "line"],
+            "properties": {
+              "reason": { "type": "string" },
+              "file": { "type": "string" },
+              "line": { "type": ["integer", "null"] }
+            }
+          }
+        },
+        "unevaluatedProperties": false
+      }
+    }
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "required": ["ruleId", "severity", "message", "file", "pointer", "line", "column", "fix"],
+      "properties": {
+        "ruleId": { "type": "string", "pattern": "^[A-Z]{3}[0-9]{3}$" },
+        "severity": { "enum": ["error", "warning", "info"] },
+        "message": { "type": "string" },
+        "file": { "type": ["string", "null"], "description": "Path relative to the linted root." },
+        "pointer": { "type": ["string", "null"], "description": "JSON Pointer inside the file." },
+        "line": { "type": ["integer", "null"], "minimum": 1 },
+        "column": { "type": ["integer", "null"], "minimum": 1 },
+        "fix": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

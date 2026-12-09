@@ -49,3 +49,6 @@ jobs:
 
       - name: Tests
         run: uv run pytest
+
+      - name: Lint example products
+        run: uv run dpspec lint examples --format github

@@ -1,20 +1,32 @@
-"""Command-line entry point.
+"""Command-line entry point (spec FR-030 to FR-035).
 
-Commands are added phase by phase, following specs/data-product-spec/plan.md.
+Exit codes: 0 no findings at or above the threshold, 1 findings, 2 tool or
+usage error.
 """
 
 from __future__ import annotations
 
+import os
+import sys
+from pathlib import Path
+from typing import Annotated
+
 import typer
 
 from dpspec import __version__
+from dpspec.lint import lint as run_lint
+from dpspec.report import Format, to_github, to_json, to_text
+from dpspec.scaffold import ScaffoldError, scaffold
 from dpspec.schemas import sources
+
+EXIT_OK, EXIT_FINDINGS, EXIT_ERROR = 0, 1, 2
 
 app = typer.Typer(
     name="dpspec",
     help="Lint, test, and translate data product specifications.",
     no_args_is_help=True,
     add_completion=False,
+    pretty_exceptions_enable=False,
 )
 
 
@@ -26,15 +38,22 @@ def _version_callback(value: bool) -> None:
 
 @app.callback()
 def main(
-    version: bool = typer.Option(
-        False,
-        "--version",
-        callback=_version_callback,
-        is_eager=True,
-        help="Show the version and exit.",
-    ),
+    version: Annotated[
+        bool,
+        typer.Option(
+            "--version",
+            callback=_version_callback,
+            is_eager=True,
+            help="Show the version and exit.",
+        ),
+    ] = False,
 ) -> None:
     """Lint, test, and translate data product specifications."""
+
+
+def _fail(message: str) -> typer.Exit:
+    typer.echo(f"dpspec: {message}", err=True)
+    return typer.Exit(EXIT_ERROR)
 
 
 @app.command()
@@ -42,3 +61,53 @@ def standards() -> None:
     """List the pinned standards and the commits their schemas come from."""
     for source in sources().values():
         typer.echo(f"{source.standard} {source.version}\t{source.repository}@{source.commit[:12]}")
+
+
+@app.command()
+def init(
+    name: Annotated[str, typer.Argument(help="Display name of the product.")],
+    directory: Annotated[
+        Path | None, typer.Option("--directory", "-d", help="Target directory. Default: ./<id>.")
+    ] = None,
+    owner: Annotated[str, typer.Option(help="Owner's username or email.")] = "owner@example.com",
+    domain: Annotated[str, typer.Option(help="Business domain.")] = "TODO",
+) -> None:
+    """Scaffold a product with linked business, technical, and contract documents."""
+    try:
+        from dpspec.scaffold import slugify
+
+        target = directory or Path(slugify(name))
+        written = scaffold(target, name, owner=owner, domain=domain)
+    except (ScaffoldError, OSError) as error:
+        raise _fail(str(error)) from error
+    for path in written:
+        typer.echo(f"created {path}")
+
+
+@app.command()
+def lint(
+    root: Annotated[
+        Path, typer.Argument(help="Repository or directory to lint.", file_okay=False)
+    ] = Path("."),
+    output: Annotated[Format, typer.Option("--format", "-f", help="Output format.")] = Format.TEXT,
+    fetch: Annotated[
+        bool, typer.Option("--fetch", help="Fetch pinned contract sources from other repositories.")
+    ] = False,
+) -> None:
+    """Validate schemas, references, policy, and neutrality. Works offline."""
+    if not root.is_dir():
+        raise _fail(f"{root} is not a directory")
+    try:
+        result = run_lint(root, fetch_refs=fetch)
+    except Exception as error:  # report tool failures as exit 2, never as findings
+        raise _fail(f"internal error: {error}") from error
+    failed = result.failed()
+    if output is Format.JSON:
+        text = to_json("lint", result.findings, result.suppressed, result.config.fail_on, failed)
+    elif output is Format.GITHUB:
+        prefix = os.path.relpath(root.resolve(), Path.cwd().resolve()).replace(os.sep, "/")
+        text = to_github(result.findings, prefix)
+    else:
+        text = to_text(result.findings, len(result.suppressed))
+    sys.stdout.write(text)
+    raise typer.Exit(EXIT_FINDINGS if failed else EXIT_OK)

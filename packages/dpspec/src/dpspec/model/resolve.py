@@ -92,7 +92,7 @@ def _error(rule: str, message: str, doc: YamlDocument, at: str, fix: str | None 
     return Finding(rule, Severity.ERROR, message, doc.location(at), fix)
 
 
-def _contract_source(port: dict[str, Json]) -> str | None:
+def contract_source(port: dict[str, Json]) -> str | None:
     for prop in _as_list(port.get("customProperties")):
         entry = _as_dict(prop)
         if entry.get("property") == CONTRACT_SOURCE_PROPERTY:
@@ -220,7 +220,7 @@ def _link_ports(
                     port.contract = local
                 continue
             # Input port: a local contract, or one in another repository.
-            source_text = _contract_source(entry)
+            source_text = contract_source(entry)
             if local is not None and source_text is None:
                 port.contract = local
                 if local.owner != product.directory:
