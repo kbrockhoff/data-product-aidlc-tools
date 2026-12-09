@@ -152,6 +152,12 @@ register(
          " contract."),
     Rule("NEU006", E, "Secret value in binding",
          "Bindings hold references to secrets, never their values (spec FR-009)."),
+    Rule("ACC001", E, "Access policy file not found",
+         "An access policy component references a policy file that does not exist in the"
+         " product repository (spec FR-024)."),
+    Rule("ACC100", W, "Access policies not validated",
+         "The referenced policy files were not validated because authorization-sdlc-tools is"
+         " not available (spec FR-025)."),
     Rule("CFG001", E, "Suppression without a reason",
          "Every suppression in dpspec.yaml needs a rule, a path, and a reason. Suppressions"
          " without a reason are ignored."),

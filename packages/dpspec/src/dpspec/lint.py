@@ -11,7 +11,7 @@ from dpspec.findings import Finding, Severity, sort_findings
 from dpspec.model.loader import ProductFiles, load_products
 from dpspec.model.refs import GitRefError, fetch, is_git_ref, parse_git_ref
 from dpspec.model.resolve import Model, contract_source, resolve
-from dpspec.rules import components, cycles, layers, neutrality, policy, registry, schema
+from dpspec.rules import access, components, cycles, layers, neutrality, policy, registry, schema
 
 
 @dataclass
@@ -93,6 +93,7 @@ def lint(root: Path, *, fetch_refs: bool = False) -> LintResult:
     findings += schema.check(files)
     findings += cycles.check(model)
     findings += components.check(model)
+    findings += access.check(model)
     findings += layers.check(model)
     findings += policy.check(model)
     findings += neutrality.check(files)
