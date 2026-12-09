@@ -22,6 +22,7 @@ class Family(StrEnum):
     POL = "Organization policy"
     NEU = "Neutrality"
     ACC = "Access policy"
+    CMP = "Compatibility"
     CFG = "Configuration"
 
 
@@ -158,6 +159,24 @@ register(
     Rule("ACC100", W, "Access policies not validated",
          "The referenced policy files were not validated because authorization-sdlc-tools is"
          " not available (spec FR-025)."),
+    Rule("CMP001", E, "Breaking change without a major version increment",
+         "diff found a breaking contract change (spec FR-040) and the contract's major version"
+         " was not incremented in the same change (FR-041)."),
+    Rule("CMP002", INFO, "Breaking change accepted",
+         "A breaking contract change comes with a major version increment (FR-041)."),
+    Rule("CMP003", INFO, "Compatible contract change", "A contract change that FR-040 does not"
+         " classify as breaking."),
+    Rule("CMP004", W, "SLA change in an unknown direction",
+         "An SLA on a published output port changed, but its property or unit has no direction"
+         " in mappings.yaml contractSla, so diff cannot tell whether it weakens."),
+    Rule("CMP005", W, "Contract removed",
+         "A contract was deleted. Consumers lose their input; deprecate or retire it first."),
+    Rule("CMP010", INFO, "Business change",
+         "Pricing, license, or the offered SLA changed in the business document (FR-042)."),
+    Rule("CMP020", INFO, "Affected consumer",
+         "A product in the same repository consumes a changed contract (FR-043)."),
+    Rule("CMP021", INFO, "Consumers in other repositories not checked",
+         "Finding consumers across repositories waits for a registry or catalog (FR-043)."),
     Rule("CFG001", E, "Suppression without a reason",
          "Every suppression in dpspec.yaml needs a rule, a path, and a reason. Suppressions"
          " without a reason are ignored."),

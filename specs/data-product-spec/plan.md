@@ -173,6 +173,26 @@ come from ODPI pricing, license, and SLA fields (FR-042). Consumers come from
 input ports in the same repository, and the report always says that other
 repositories were not checked (FR-043).
 
+- A contract counts as published when an output port of a product whose ODPI
+  status is `production` or `sunset` names it, at the base or at the head
+  (FR-044). Schema changes are judged on every contract; SLA weakening only
+  on published ones.
+- SLA properties are matched by property, element, and `outputPort` custom
+  property, and compared in base units. The direction of each ODCS SLA
+  property is in `mappings.yaml` under `contractSla`. A change to a property
+  without a direction, or in a unit diff cannot convert, is `CMP004`, a
+  warning for review.
+- Type changes are breaking except `integer` to `number`, removing a type
+  option, and growing `physicalType` parameters such as `varchar(n)` or
+  `decimal(p, s)`. Adding an enum to a property that had none is breaking.
+- A deleted contract file is `CMP005`, a warning. A contract file that still
+  exists but no longer loads is left to lint.
+- Rules: `CMP001` breaking without a major increment (error), `CMP002`
+  accepted, `CMP003` compatible, `CMP004` SLA direction unknown, `CMP005`
+  removed, `CMP010` business change, `CMP020` affected consumer, `CMP021`
+  other repositories not checked. Text output groups them into technical,
+  business, and consumer sections.
+
 ### Test
 
 - **Fixture**: points `datacontract-cli` at CSV or Parquet files in

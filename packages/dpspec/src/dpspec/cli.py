@@ -15,7 +15,7 @@ import typer
 
 from dpspec import __version__
 from dpspec.lint import lint as run_lint
-from dpspec.report import Format, to_github, to_json, to_text
+from dpspec.report import Format, to_github, to_json, to_sections, to_text
 from dpspec.scaffold import ScaffoldError, scaffold
 from dpspec.schemas import sources
 
@@ -109,5 +109,58 @@ def lint(
         text = to_github(result.findings, prefix)
     else:
         text = to_text(result.findings, len(result.suppressed))
+    sys.stdout.write(text)
+    raise typer.Exit(EXIT_FINDINGS if failed else EXIT_OK)
+
+
+DIFF_SECTIONS = (
+    ("technical", "Technical changes"),
+    ("business", "Business changes"),
+    ("consumers", "Affected consumers"),
+)
+
+
+@app.command()
+def diff(
+    root: Annotated[
+        Path, typer.Argument(help="Repository or directory to compare.", file_okay=False)
+    ] = Path("."),
+    base: Annotated[
+        str, typer.Option("--base", "-b", help="Git ref to compare against, e.g. origin/main.")
+    ] = "origin/main",
+    output: Annotated[Format, typer.Option("--format", "-f", help="Output format.")] = Format.TEXT,
+) -> None:
+    """Classify contract changes since a git ref as breaking or compatible. Works offline."""
+    from dpspec.diff.base import DiffError
+    from dpspec.diff.compare import SECTION_OF
+    from dpspec.diff.run import diff as run_diff
+
+    if not root.is_dir():
+        raise _fail(f"{root} is not a directory")
+    try:
+        result = run_diff(root, base)
+    except DiffError as error:
+        raise _fail(str(error)) from error
+    except Exception as error:  # report tool failures as exit 2, never as findings
+        raise _fail(f"internal error: {error}") from error
+    failed = result.failed()
+    if output is Format.JSON:
+        text = to_json("diff", result.findings, result.suppressed, result.config.fail_on, failed)
+    elif output is Format.GITHUB:
+        prefix = os.path.relpath(root.resolve(), Path.cwd().resolve()).replace(os.sep, "/")
+        text = to_github(result.findings, prefix)
+    else:
+        sections = [
+            (title, [f for f in result.findings if SECTION_OF.get(f.rule_id) == key])
+            for key, title in DIFF_SECTIONS
+        ]
+        other = [f for f in result.findings if f.rule_id not in SECTION_OF]
+        if other:
+            sections.insert(0, ("Configuration", other))
+        header = (
+            f"Compared with {result.base} ({result.commit[:12]});"
+            f" {len(result.changed)} specification file(s) changed."
+        )
+        text = to_sections(sections, len(result.suppressed), header)
     sys.stdout.write(text)
     raise typer.Exit(EXIT_FINDINGS if failed else EXIT_OK)

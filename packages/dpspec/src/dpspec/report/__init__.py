@@ -73,7 +73,18 @@ def _plural(count: int, word: str) -> str:
     return f"{count} {word}{'' if count == 1 else 's'}"
 
 
-def to_text(findings: list[Finding], suppressed: int) -> str:
+def _summary(findings: list[Finding], suppressed: int) -> str:
+    counts = Counter(f.severity for f in findings)
+    summary = (
+        f"{_plural(counts[Severity.ERROR], 'error')}, "
+        f"{_plural(counts[Severity.WARNING], 'warning')}, {counts[Severity.INFO]} info"
+    )
+    if suppressed:
+        summary += f" ({suppressed} suppressed)"
+    return summary if findings else f"No findings. {summary}"
+
+
+def _lines(findings: list[Finding]) -> list[str]:
     lines: list[str] = []
     current: str | None = None
     for finding in findings:
@@ -90,16 +101,27 @@ def to_text(findings: list[Finding], suppressed: int) -> str:
         )
         if finding.fix:
             lines.append(f"  {'':>8}  {'':<7}  {'':6}  fix: {finding.fix}")
-    counts = Counter(f.severity for f in findings)
-    summary = (
-        f"{_plural(counts[Severity.ERROR], 'error')}, "
-        f"{_plural(counts[Severity.WARNING], 'warning')}, {counts[Severity.INFO]} info"
-    )
-    if suppressed:
-        summary += f" ({suppressed} suppressed)"
+    return lines
+
+
+def to_text(findings: list[Finding], suppressed: int) -> str:
+    lines = _lines(findings)
     if lines:
         lines.append("")
-    lines.append(summary if findings else f"No findings. {summary}")
+    lines.append(_summary(findings, suppressed))
+    return "\n".join(lines) + "\n"
+
+
+def to_sections(
+    sections: list[tuple[str, list[Finding]]], suppressed: int, header: str = ""
+) -> str:
+    """Text output in titled sections; an empty section says so (spec FR-042)."""
+    lines: list[str] = [header, ""] if header else []
+    for title, findings in sections:
+        lines.append(f"== {title} ==")
+        lines += _lines(findings) or ["  none"]
+        lines.append("")
+    lines.append(_summary([f for _, group in sections for f in group], suppressed))
     return "\n".join(lines) + "\n"
 
 

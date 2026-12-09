@@ -28,7 +28,7 @@ class LintResult:
         return any(f.severity.rank >= self.config.fail_on.rank for f in self.findings)
 
 
-def _apply_config(
+def apply_config(
     findings: list[Finding], config: Config
 ) -> tuple[list[Finding], list[tuple[Finding, Suppression]]]:
     active: list[Finding] = []
@@ -100,5 +100,5 @@ def lint(root: Path, *, fetch_refs: bool = False) -> LintResult:
     unknown = {f.rule_id for f in findings} - {r.id for r in registry.all_rules()}
     if unknown:
         raise RuntimeError(f"unregistered rule ids: {sorted(unknown)}")
-    active, suppressed = _apply_config(findings, config)
+    active, suppressed = apply_config(findings, config)
     return LintResult(model, config, sort_findings(active), suppressed)

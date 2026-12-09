@@ -37,6 +37,7 @@ class Mappings:
     support_only: frozenset[str]
     quality: dict[str, str]
     units: dict[str, float]
+    contract_sla: dict[str, bool]  # ODCS SLA property -> higher is stronger
 
 
 @cache
@@ -55,6 +56,9 @@ def mappings() -> Mappings:
         support_only=frozenset(cast(list[str], data["supportOnly"])),
         quality=cast(dict[str, str], data["quality"]),
         units={k: float(v) for k, v in cast(dict[str, Any], data["units"]).items()},
+        contract_sla={
+            k: v == "higher" for k, v in cast(dict[str, str], data["contractSla"]).items()
+        },
     )
 
 

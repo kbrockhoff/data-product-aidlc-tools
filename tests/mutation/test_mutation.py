@@ -65,6 +65,9 @@ def test_mutation_is_caught_by_exactly_the_intended_rules(
 
 def test_every_registered_rule_is_covered() -> None:
     covered = {rule for case in CASES for rule in case["expect"]} | set(SUITE["not_covered"])
-    registered = {r.id for r in registry.all_rules() if not r.retired}
+    # Compatibility rules come from diff, not lint; tests/unit/test_diff.py covers them.
+    registered = {
+        r.id for r in registry.all_rules() if not r.retired and r.family is not registry.Family.CMP
+    }
     assert registered - covered == set()
     assert covered - registered == set()

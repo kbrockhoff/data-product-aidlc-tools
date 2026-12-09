@@ -23,6 +23,20 @@ sla:
   timeToNotify: {property: timeToNotify, stronger: lower}
   timeToRepair: {property: timeToRepair, stronger: lower}
 
+# FR-040: direction of every ODCS SLA property diff can judge. A change against
+# the direction weakens the SLA. Properties not listed are reported for review.
+contractSla:
+  availability: higher
+  frequency: lower
+  responseTime: lower
+  latency: lower
+  timeToDetect: lower
+  timeToNotify: lower
+  timeToRepair: lower
+  retention: higher
+  throughput: higher
+  errorRate: lower
+
 # ODPI SLA dimensions that are support commitments, never compared.
 supportOnly: [emailResponseTime]
 
