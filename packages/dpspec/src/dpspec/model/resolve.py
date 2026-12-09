@@ -165,8 +165,11 @@ def _index_contracts(
                         "Give each contract a unique id.",
                     )
                 )
-                continue
-            index[contract_id] = contract
+            else:
+                index[contract_id] = contract
+            # A product always owns the contracts in its own directory, even
+            # when another product reuses the id, so one duplicate does not
+            # cascade into port and profile findings.
             product.contracts.append(contract)
     return index
 
@@ -194,7 +197,10 @@ def _link_ports(
             contract_at = at + "/contractId"
             local = contracts.get(port.contract_id)
             if kind != "input":
-                if local is None:
+                own = next((c for c in product.contracts if c.id == port.contract_id), None)
+                if own is not None:
+                    port.contract = own
+                elif local is None:
                     findings.append(
                         _error(
                             "REF004",
@@ -216,8 +222,6 @@ def _link_ports(
                             "A product may only expose contracts it owns.",
                         )
                     )
-                else:
-                    port.contract = local
                 continue
             # Input port: a local contract, or one in another repository.
             source_text = contract_source(entry)

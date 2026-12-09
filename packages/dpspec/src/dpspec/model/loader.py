@@ -89,7 +89,7 @@ def load_product(directory: Path, root: Path, findings: list[Finding]) -> Produc
                     "REF001",
                     Severity.ERROR,
                     f"product directory has {present} but no {name}",
-                    Location(f"{product.directory}/{present}".removeprefix("./")),
+                    Location(f"{product.directory}/{present}".removeprefix("./"), "", 1, 1),
                     f"Add {name}; every product needs a business and a technical document.",
                 )
             )
