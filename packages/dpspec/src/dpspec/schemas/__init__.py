@@ -91,13 +91,36 @@ def official_schema(standard: Standard) -> dict[str, Any]:
     return schema
 
 
-@cache
-def official_validator(standard: Standard) -> Validator:
-    """Return a compiled validator for the official schema of ``standard``."""
-    schema = official_schema(standard)
+def _compile(schema: dict[str, Any]) -> Validator:
     cls = validator_for(schema)
     cls.check_schema(schema)
     return cls(schema, format_checker=FormatChecker())
+
+
+@cache
+def official_validator(standard: Standard) -> Validator:
+    """Return a compiled validator for the official schema of ``standard``."""
+    return _compile(official_schema(standard))
+
+
+@cache
+def strict_schema(standard: Standard) -> dict[str, Any]:
+    """Return the strict profile of ``standard``.
+
+    The profile is generated from the official schema by
+    ``tools/build_strict_schemas.py``. It closes objects whose fields the
+    standard defines and adds fields defined only in the standard's prose.
+    """
+    resource = files("dpspec.schemas").joinpath("strict")
+    for part in sources()[standard].path.split("/"):
+        resource = resource.joinpath(part)
+    return cast(dict[str, Any], json.loads(resource.read_text("utf-8")))
+
+
+@cache
+def strict_validator(standard: Standard) -> Validator:
+    """Return a compiled validator for the strict profile of ``standard``."""
+    return _compile(strict_schema(standard))
 
 
 __all__ = [
@@ -107,4 +130,6 @@ __all__ = [
     "official_schema",
     "official_validator",
     "sources",
+    "strict_schema",
+    "strict_validator",
 ]

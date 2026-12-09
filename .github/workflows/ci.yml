@@ -34,8 +34,10 @@ jobs:
       - name: Install
         run: uv sync --locked
 
-      - name: Verify vendored schemas
-        run: uv run python tools/vendor_schemas.py
+      - name: Verify vendored and strict schemas
+        run: |
+          uv run python tools/vendor_schemas.py
+          uv run python tools/build_strict_schemas.py
 
       - name: Ruff
         run: |
