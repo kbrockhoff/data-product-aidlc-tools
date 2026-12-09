@@ -1,0 +1,19 @@
+[project]
+name = "dpspec"
+version = "0.1.0"
+description = "Lint, test, and translate data product specifications written in open standards"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = [
+  "jsonschema>=4.25",
+  "pydantic>=2.11",
+  "ruamel.yaml>=0.18",
+  "typer>=0.16",
+]
+
+[project.scripts]
+dpspec = "dpspec.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
