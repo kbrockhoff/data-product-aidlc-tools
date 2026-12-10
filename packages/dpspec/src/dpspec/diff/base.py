@@ -83,10 +83,11 @@ def resolve_commit(root: Path, ref: str) -> str:
         raise DiffError(f"unknown ref {ref!r}") from error
 
 
-def changed_files(root: Path, ref: str) -> list[str]:
-    """Specification files that differ between ``ref`` and the working tree.
+def changed_files(root: Path, ref: str, *, spec_only: bool = True) -> list[str]:
+    """Files that differ between ``ref`` and the working tree.
 
-    Paths are relative to ``root``. Untracked files count as added.
+    Paths are relative to ``root``. Untracked files count as added. With
+    ``spec_only``, only the files the loader reads are returned.
     """
     top, prefix = _prefix(root)
     commit = resolve_commit(root, ref)
@@ -94,7 +95,7 @@ def changed_files(root: Path, ref: str) -> list[str]:
     tracked = _git(top, "diff", "--name-only", "--no-renames", "-z", commit, *scope)
     untracked = _git(top, "ls-files", "--others", "--exclude-standard", "-z", *scope)
     paths = {p.removeprefix(prefix) for p in _paths(tracked) + _paths(untracked)}
-    return sorted(p for p in paths if is_spec_file(p))
+    return sorted(p for p in paths if not spec_only or is_spec_file(p))
 
 
 def load_base_model(root: Path, ref: str) -> BaseModel:
@@ -117,4 +118,10 @@ def load_base_model(root: Path, ref: str) -> BaseModel:
     return BaseModel(ref, commit, model, findings)
 
 
-__all__ = ["BaseModel", "DiffError", "changed_files", "is_spec_file", "load_base_model"]
+__all__ = [
+    "BaseModel",
+    "DiffError",
+    "changed_files",
+    "is_spec_file",
+    "load_base_model",
+]

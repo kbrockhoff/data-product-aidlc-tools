@@ -4,7 +4,8 @@
 **Created**: 2026-12-09
 **Status**: Draft (clarified 2026-12-09: questions 5, 6, and 7; amended
 2026-12-09: `authorization-sdlc-tools` not yet implemented, FR-024 role check
-deferred; amended 2026-12-09: FR-014 coverage and port-scoped SLA values)
+deferred; amended 2026-12-09: FR-014 coverage and port-scoped SLA values;
+amended 2026-12-10: the reusable workflow lives in this repository)
 **Input**: [intent.md](intent.md) (draft, 2026-12-07)
 
 ## Overview
@@ -18,8 +19,8 @@ pipelines must do. How they do it is left to the plan.
 
 This repository holds the tooling, not data products. Real products and their
 contracts are defined in separate product repositories, which install the CLI
-from this repository and run it through a reusable workflow in
-`gh-aidlc-actions-workflows`. The products under `examples/` here are
+from this repository and run it through a reusable workflow that this
+repository also provides. The products under `examples/` here are
 fictional and exist only to test and document the tooling.
 
 Terms used throughout:
@@ -42,7 +43,7 @@ Terms used throughout:
 | 2 | First targets? | AWS lakehouse and dbt, as drafted. |
 | 3 | Commit generated files? | Generated files are committed by default, so `translate --check` applies. A product can opt out and have CI build and publish them as artifacts instead. |
 | 4 | Import existing definitions? | Not in the MVP. |
-| 5 | Where does the reusable workflow live? | In `gh-aidlc-actions-workflows`, which installs and runs the CLI released from this repository (FR-071, FR-074). This repository publishes the CLI and documents how the workflow calls it. |
+| 5 | Where does the reusable workflow live? | In this repository, as `.github/workflows/dpspec.yml`, next to the CLI it installs (FR-071, FR-074). Changed 2026-12-10; the earlier answer was `gh-aidlc-actions-workflows`. |
 | 6 | Cross-repository contract resolution | This repository has no real contracts. Products live in separate product repositories and use the tooling from here, so a product that consumes another team's output port references a contract in another repository. The MVP resolves those references as pinned git references (FR-022). A registry or catalog can be added later without changing product documents. |
 | 7 | Fine-grained access policy | The tooling for access policies comes from `authorization-sdlc-tools`. The policy definitions are stored in the product owner's repository, next to the product specifications this repository's tooling works on. Product specifications keep ODCS roles and classification and reference those policy files, but never define fine-grained rules themselves (FR-008, FR-024, FR-025). |
 | 8 | OpenLineage in the MVP? | Output only, and after the MVP. Comparing observed lineage with the specification is a later phase. |
@@ -195,7 +196,7 @@ fixtures, then run a live test against a non-production target.
 
 ### User Story 6: Adopt the checks in a product repository (Priority: P3)
 
-A team adds the reusable workflow from `gh-aidlc-actions-workflows` to its
+A team adds the reusable workflow from this repository to its
 product repository by following only the documentation. The workflow runs the
 CLI from this repository, and pull requests get findings as annotations.
 
@@ -457,7 +458,7 @@ install it from an allow list.
 - **FR-070**: This repository's CI MUST lint and unit-test the CLI, validate the
   extension schemas, and run every product under `examples/` through lint and
   every MVP translator.
-- **FR-071**: A reusable GitHub Actions workflow in `gh-aidlc-actions-workflows`
+- **FR-071**: A reusable GitHub Actions workflow in this repository
   MUST install a pinned release of the CLI from this repository, run `lint`,
   `diff`, fixture tests, and `translate --check`, and add findings as pull
   request annotations. The workflow MUST NOT contain its own checks.
@@ -561,7 +562,6 @@ install it from an allow list.
 - The format, validation, and translation of fine-grained access policies such
   as row filters and column masks, which belong to `authorization-sdlc-tools`.
 - A contract registry or catalog, and finding consumers across repositories.
-- The reusable workflow itself, which is built in `gh-aidlc-actions-workflows`.
 
 ## Dependencies
 
@@ -569,8 +569,7 @@ install it from an allow list.
 - `terraform-aws-lakehouse` for the AWS lakehouse target's expected inputs.
 - dbt, for `dbt parse` in translation tests.
 - `datacontract-cli`, if the evaluation adopts it.
-- `gh-aidlc-actions-workflows`, which hosts the reusable workflow, on GitHub
-  Actions.
+- GitHub Actions, which runs the reusable workflow.
 - `authorization-sdlc-tools`, the tooling for fine-grained access policies.
 - Product repositories, which hold the real products, contracts, and access
   policy definitions.

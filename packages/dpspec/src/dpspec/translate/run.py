@@ -341,12 +341,14 @@ def translate(
     check: bool = False,
     targets: set[str] | None = None,
     translators: dict[str, Translator] | None = None,
+    products: set[str] | None = None,
 ) -> TranslateResult:
     """Translate every product under ``root``.
 
     ``translators`` replaces the allow-listed entry points, for tests and for
-    embedding. Raises registry.TranslatorError when an allowed translator
-    cannot be loaded.
+    embedding. ``products`` limits the run to those product directories.
+    Raises registry.TranslatorError when an allowed translator cannot be
+    loaded.
     """
     linted = lint(root)
     config = linted.config
@@ -354,6 +356,8 @@ def translate(
     findings: list[Finding] = []
     outputs: list[Output] = []
     for product in linted.model.products:
+        if products is not None and product.directory not in products:
+            continue
         bindings = [_binding(doc) for doc in product.files.bindings]
         bindings = [b for b in bindings if targets is None or b.target in targets]
         if not bindings:

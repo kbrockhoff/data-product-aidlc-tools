@@ -91,3 +91,14 @@ jobs:
 
       - name: terraform validate and dbt build
         run: uv run python tools/validate_targets.py examples
+
+  workflow-self-test:
+    name: Reusable workflow on the examples
+    permissions:
+      contents: read
+      attestations: read
+    uses: ./.github/workflows/dpspec.yml
+    with:
+      working-directory: examples
+      release-repository: ${{ github.repository }}
+      source-ref: ${{ github.event.pull_request.head.sha || github.sha }}

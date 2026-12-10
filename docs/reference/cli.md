@@ -67,6 +67,7 @@ Run contract quality rules on fixtures, or check translator output.
 | --- | --- | --- | --- |
 | `ROOT` | argument | `.` | |
 | `--level`, `-l` | option | `fixture` | fixture, translation, or live. |
+| `--affected-since` | option |  | Only products changed since this git ref, and the products that consume them. |
 | `--format`, `-f` | option | `text` | Output format. |
 
 ## `dpspec translate`
@@ -78,4 +79,5 @@ Generate platform definitions from each product and binding.
 | `ROOT` | argument | `.` | |
 | `--check` | option | `false` | Write nothing; fail if committed output is out of date. |
 | `--target`, `-t` | option |  | Only bindings for this target. |
+| `--affected-since` | option |  | Only products changed since this git ref, and the products that consume them. |
 | `--format`, `-f` | option | `text` | Output format. |

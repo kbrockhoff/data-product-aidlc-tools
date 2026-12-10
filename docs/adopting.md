@@ -1,9 +1,9 @@
 # Adopting dpspec in a product repository
 
-This guide is for teams who keep data products in their own repository, and
-for the reusable workflow in `gh-aidlc-actions-workflows` that runs the checks
-on their pull requests. This repository holds only the tooling and fictional
-examples.
+This guide is for teams who keep data products in their own repository. It
+covers installing the `dpspec` CLI, running its checks in CI with the
+reusable workflow from this repository, and deploying what it generates. This
+repository holds only the tooling and fictional examples.
 
 Reference pages, generated from the code:
 
@@ -68,9 +68,70 @@ A change to a command, flag, the JSON output, an exit code, or a rule ID is
 released as a new major version, so pin exact versions and upgrade on
 purpose.
 
-## Run the checks
+## Check pull requests with the reusable workflow
 
-Run the cheap checks first. All of them work offline except `lint --fetch`:
+Add `.github/workflows/dpspec.yml` to the product repository:
+
+```yaml
+name: dpspec
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  dpspec:
+    permissions:
+      contents: read
+      attestations: read # to verify the release wheels
+    # Pin the workflow to a commit of this repository, not a branch or tag.
+    uses: kbrockhoff/data-product-aidlc-tools/.github/workflows/dpspec.yml@<commit sha>
+    with:
+      dpspec-version: 0.1.0
+      aws-lakehouse-version: 0.1.0 # leave out the targets you do not use
+      dbt-version: 0.1.0
+```
+
+The workflow downloads the release wheels, checks them against the release's
+`SHA256SUMS` and build provenance attestations, installs them, and runs:
+
+1. `dpspec lint`. The other checks run only when lint passes.
+2. `dpspec diff` against the pull request's base branch.
+3. `dpspec test --level fixture`.
+4. `dpspec translate --check`.
+
+Findings appear as annotations on the pull request, and the job fails when any
+check has findings at or above `failOn`. The workflow contains no checks of
+its own: everything it reports comes from the CLI, so running the same
+commands locally gives the same results.
+
+On pull requests, fixture tests and `translate --check` cover only the
+products that changed and the products that consume them
+(`--affected-since`); on pushes they cover every product. A change to
+`dpspec.yaml` affects every product.
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `dpspec-version` | | Exact dpspec release. Required. |
+| `aws-lakehouse-version`, `dbt-version` | | Exact translator releases; empty skips the translator. |
+| `extra-packages` | | More translators, one pip requirement per line. `dpspec.yaml` must allow them. |
+| `working-directory` | `.` | Directory with the products and `dpspec.yaml`. |
+| `base-ref` | pull request base | Ref for `diff` and affected products. |
+| `affected-only` | `true` | Test only changed and consuming products. |
+| `fixture-tests` | `true` | Run fixture tests. |
+| `translate-check` | `true` | Check committed translator output. |
+| `fetch-contracts` | `false` | Fetch contracts from other repositories, cached between runs. |
+| `python-version` | `3.12` | Python for the CLI. |
+
+## Run the checks locally or in another CI system
+
+The CLI does not depend on GitHub, so other CI systems can run the same
+commands. Run the cheap checks first. All of them work offline except
+`lint --fetch`:
 
 ```bash
 dpspec lint . --format github                         # schemas, references, layers, policy
@@ -78,6 +139,9 @@ dpspec diff . --base origin/main --format github      # breaking contract change
 dpspec test . --level fixture --format github         # quality rules on fixtures
 dpspec translate . --check --format github            # committed output is current
 ```
+
+Add `--affected-since origin/main` to `test` and `translate` to limit them to
+changed and consuming products.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -87,19 +151,10 @@ dpspec translate . --check --format github            # committed output is curr
 
 `--format github` prints workflow commands that GitHub shows as annotations on
 the changed lines. `--format json` prints one document per run that follows
-the output schema; use it when a tool or an agent reads the results. The CLI
-does not depend on GitHub, so other CI systems can run the same commands.
+the output schema; use it when a tool or an agent reads the results.
 
 `diff` needs the base commit, so check out with enough history, for example
 `actions/checkout` with `fetch-depth: 0`.
-
-### For the reusable workflow
-
-The workflow in `gh-aidlc-actions-workflows` installs a pinned release as
-above and runs the four commands. It must not contain checks of its own
-(FR-071). To keep pull requests fast, it can run `lint` first and stop on
-errors, and test only the products that changed and those that consume
-them; `diff` lists consumers in the same repository with rule `CMP020`.
 
 ## Configure
 

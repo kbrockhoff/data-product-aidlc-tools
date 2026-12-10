@@ -223,12 +223,16 @@ def run_fixture_set(fixtures: FixtureSet, runner: Runner) -> list[Finding]:
     return map_checks(contract, prepared, checks)
 
 
-def run_fixtures(model: Model, runner: Runner | None = None) -> tuple[list[Finding], int]:
-    """Run every fixture set in the model. Return findings and how many contracts ran."""
+def run_fixtures(
+    model: Model, runner: Runner | None = None, products: set[str] | None = None
+) -> tuple[list[Finding], int]:
+    """Run the fixture sets of ``products`` (default all). Return findings and contracts run."""
     run = runner or datacontract_runner
     findings: list[Finding] = []
     count = 0
     for product in model.products:
+        if products is not None and product.directory not in products:
+            continue
         for fixtures in fixture_sets(model, product):
             count += 1
             findings += run_fixture_set(fixtures, run)

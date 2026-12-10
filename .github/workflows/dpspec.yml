@@ -1,0 +1,247 @@
+name: dpspec
+
+# Reusable workflow for data product repositories (spec FR-071 to FR-073).
+#
+# It installs a pinned, attested dpspec release and runs the CLI: lint first,
+# then diff, fixture tests, and translate --check. Findings appear as pull
+# request annotations. It contains no checks of its own; everything it
+# reports comes from the CLI. See docs/adopting.md.
+#
+#   jobs:
+#     dpspec:
+#       uses: kbrockhoff/data-product-aidlc-tools/.github/workflows/dpspec.yml@<commit sha>
+#       with:
+#         dpspec-version: 0.1.0
+#         aws-lakehouse-version: 0.1.0
+#         dbt-version: 0.1.0
+
+on:
+  workflow_call:
+    inputs:
+      dpspec-version:
+        description: Exact dpspec release to install, for example 0.1.0.
+        type: string
+        default: ""
+      aws-lakehouse-version:
+        description: Exact dpspec-aws-lakehouse release, or empty to skip it.
+        type: string
+        default: ""
+      dbt-version:
+        description: Exact dpspec-dbt release, or empty to skip it.
+        type: string
+        default: ""
+      extra-packages:
+        description: >-
+          More translator packages, one pip requirement per line, such as
+          "acme-dpspec-target @ https://example.com/acme-1.0.0-py3-none-any.whl".
+          They are loaded only if dpspec.yaml allows them.
+        type: string
+        default: ""
+      working-directory:
+        description: Directory with the products and dpspec.yaml, relative to the repository.
+        type: string
+        default: "."
+      base-ref:
+        description: >-
+          Git ref for diff and for selecting affected products. Default: the pull
+          request's base branch. Outside pull requests, empty runs every product
+          and skips diff.
+        type: string
+        default: ""
+      affected-only:
+        description: Test and check only changed products and the products that consume them.
+        type: boolean
+        default: true
+      fixture-tests:
+        description: Run contract quality rules on fixtures.
+        type: boolean
+        default: true
+      translate-check:
+        description: Check that committed translator output is current.
+        type: boolean
+        default: true
+      fetch-contracts:
+        description: Fetch pinned contracts from other repositories (lint --fetch).
+        type: boolean
+        default: false
+      python-version:
+        type: string
+        default: "3.12"
+      release-repository:
+        description: Repository whose GitHub Releases hold the dpspec wheels.
+        type: string
+        default: kbrockhoff/data-product-aidlc-tools
+      source-ref:
+        description: >-
+          Install dpspec from this commit of release-repository instead of a
+          release. For testing dpspec itself; products should use releases.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  dpspec:
+    name: dpspec
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      attestations: read # verify release attestations
+    defaults:
+      run:
+        shell: bash
+    env:
+      DPSPEC_VERSION: ${{ inputs.dpspec-version }}
+      AWS_LAKEHOUSE_VERSION: ${{ inputs.aws-lakehouse-version }}
+      DBT_VERSION: ${{ inputs.dbt-version }}
+      EXTRA_PACKAGES: ${{ inputs.extra-packages }}
+      ROOT: ${{ inputs.working-directory }}
+      RELEASE_REPOSITORY: ${{ inputs.release-repository }}
+      SOURCE_REF: ${{ inputs.source-ref }}
+      DPSPEC_CACHE_DIR: ${{ github.workspace }}/../.dpspec-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # diff and affected products need the base commit
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ inputs.python-version }}
+          enable-cache: false
+
+      - name: Check inputs
+        run: |
+          if [[ -z "$SOURCE_REF" && ! "$DPSPEC_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([ab]|rc)?[0-9]*$ ]]; then
+            echo "::error::dpspec-version must be an exact release such as 0.1.0, got '$DPSPEC_VERSION'"
+            exit 2
+          fi
+          for version in "$AWS_LAKEHOUSE_VERSION" "$DBT_VERSION"; do
+            if [[ -n "$version" && ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([ab]|rc)?[0-9]*$ ]]; then
+              echo "::error::translator versions must be exact releases, got '$version'"
+              exit 2
+            fi
+          done
+
+      - name: Download and verify the release
+        if: inputs.source-ref == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          wheels="$RUNNER_TEMP/dpspec-wheels"
+          requirements="$RUNNER_TEMP/dpspec-requirements"
+          : > "$requirements"
+          fetch() { # kind package version [extra]
+            local kind="$1" package="$2" version="$3" extra="${4:-}"
+            local wheel="${package//-/_}-$version-py3-none-any.whl"
+            gh release download "$package-v$version" --repo "$RELEASE_REPOSITORY" \
+              --pattern "$wheel" --pattern SHA256SUMS --dir "$wheels/$package" --clobber
+            (cd "$wheels/$package" && grep " $wheel\$" SHA256SUMS | sha256sum --check --strict)
+            gh attestation verify "$wheels/$package/$wheel" --repo "$RELEASE_REPOSITORY"
+            echo "$kind=$package$extra @ file://$wheels/$package/$wheel" >> "$requirements"
+          }
+          fetch core dpspec "$DPSPEC_VERSION" "[test]"
+          if [[ -n "$AWS_LAKEHOUSE_VERSION" ]]; then
+            fetch with dpspec-aws-lakehouse "$AWS_LAKEHOUSE_VERSION"
+          fi
+          if [[ -n "$DBT_VERSION" ]]; then fetch with dpspec-dbt "$DBT_VERSION"; fi
+          cat "$requirements"
+
+      - name: Check out dpspec source
+        if: inputs.source-ref != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.release-repository }}
+          ref: ${{ inputs.source-ref }}
+          path: .dpspec-source # dot directories are never read as products
+          persist-credentials: false
+
+      - name: Use dpspec source
+        if: inputs.source-ref != ''
+        run: |
+          src="$GITHUB_WORKSPACE/.dpspec-source/packages"
+          {
+            echo "core=$src/dpspec[test]"
+            echo "with=$src/dpspec-aws-lakehouse"
+            echo "with=$src/dpspec-dbt"
+          } > "$RUNNER_TEMP/dpspec-requirements"
+
+      - name: Install dpspec
+        run: |
+          args=()
+          core=""
+          while IFS='=' read -r kind value; do
+            case "$kind" in
+              core) core="$value" ;;
+              with) args+=(--with "$value") ;;
+            esac
+          done < "$RUNNER_TEMP/dpspec-requirements"
+          while IFS= read -r requirement; do
+            [[ -n "${requirement// }" ]] && args+=(--with "$requirement")
+          done <<< "$EXTRA_PACKAGES"
+          uv tool install "$core" "${args[@]}"
+          uv tool dir --bin >> "$GITHUB_PATH"
+
+      - name: Show versions and translators
+        run: |
+          dpspec --version
+          dpspec targets "$ROOT"
+
+      - name: Select the base ref
+        id: base
+        env:
+          INPUT_BASE: ${{ inputs.base-ref }}
+          PR_BASE: ${{ github.base_ref }}
+        run: |
+          base="$INPUT_BASE"
+          if [[ -z "$base" && -n "$PR_BASE" ]]; then base="origin/$PR_BASE"; fi
+          echo "ref=$base" >> "$GITHUB_OUTPUT"
+          echo "Base ref: ${base:-none}"
+
+      - name: Restore fetched contracts
+        if: inputs.fetch-contracts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/../.dpspec-cache
+          key: dpspec-contracts-${{ hashFiles('**/product.bitol.yaml') }}
+          restore-keys: dpspec-contracts-
+
+      - name: Lint
+        id: lint
+        env:
+          FETCH: ${{ inputs.fetch-contracts }}
+        run: |
+          args=()
+          if [[ "$FETCH" == true ]]; then args+=(--fetch); fi
+          dpspec lint "$ROOT" --format github "${args[@]}"
+
+      # The remaining checks run only when lint passes (cheap checks first,
+      # FR-072), and each of them runs even when another one fails.
+
+      - name: Diff
+        if: ${{ !cancelled() && steps.lint.outcome == 'success' && steps.base.outputs.ref != '' }}
+        env:
+          BASE: ${{ steps.base.outputs.ref }}
+        run: dpspec diff "$ROOT" --base "$BASE" --format github
+
+      - name: Fixture tests
+        if: ${{ !cancelled() && steps.lint.outcome == 'success' && inputs.fixture-tests }}
+        env:
+          AFFECTED_ONLY: ${{ inputs.affected-only }}
+          BASE: ${{ steps.base.outputs.ref }}
+        run: |
+          args=()
+          if [[ "$AFFECTED_ONLY" == true && -n "$BASE" ]]; then args+=(--affected-since "$BASE"); fi
+          dpspec test "$ROOT" --level fixture --format github "${args[@]}"
+
+      - name: Translator output is current
+        if: ${{ !cancelled() && steps.lint.outcome == 'success' && inputs.translate-check }}
+        env:
+          AFFECTED_ONLY: ${{ inputs.affected-only }}
+          BASE: ${{ steps.base.outputs.ref }}
+        run: |
+          args=()
+          if [[ "$AFFECTED_ONLY" == true && -n "$BASE" ]]; then args+=(--affected-since "$BASE"); fi
+          dpspec translate "$ROOT" --check --format github "${args[@]}"

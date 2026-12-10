@@ -32,7 +32,13 @@ class TestResult:
         return any(f.severity.rank >= self.config.fail_on.rank for f in self.findings)
 
 
-def run_tests(root: Path, level: Level, *, runner: Runner | None = None) -> TestResult:
+def run_tests(
+    root: Path,
+    level: Level,
+    *,
+    runner: Runner | None = None,
+    products: set[str] | None = None,
+) -> TestResult:
     """Run one test level. Lint errors stop the run, because tests need a valid model."""
     linted = lint(root)
     config = linted.config
@@ -40,11 +46,11 @@ def run_tests(root: Path, level: Level, *, runner: Runner | None = None) -> Test
     if errors:
         return TestResult(config, sort_findings(errors), 0)
     if level is Level.FIXTURE:
-        findings, ran = run_fixtures(linted.model, runner)
+        findings, ran = run_fixtures(linted.model, runner, products)
     elif level is Level.TRANSLATION:
         from dpspec.translate.run import translate
 
-        translated = translate(root, check=True)
+        translated = translate(root, check=True, products=products)
         return TestResult(
             translated.config, translated.findings, len(translated.outputs), translated.suppressed
         )

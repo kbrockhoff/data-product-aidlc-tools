@@ -22,6 +22,9 @@ concurrency:
 jobs:
   ci:
     name: CI
+    permissions:
+      contents: read
+      attestations: read # the reusable workflow self-test
     uses: ./.github/workflows/ci.yml
 
   performance:

@@ -11,7 +11,7 @@ positions, then runs rules, diffs, tests, and translators over that model.
 Checks are rules in a registry with stable IDs. Translators are separately
 packaged plugins found through Python entry points and loaded only from an
 allow list. The MVP ships two translators, AWS lakehouse and dbt, and the
-release artifacts that `gh-aidlc-actions-workflows` installs.
+release artifacts that the reusable workflow, also in this repository, installs.
 
 Work is ordered by the spec's user stories: lint and layer checks first (P1),
 then diff and translate (P2), then tests, release for the reusable workflow,
@@ -468,11 +468,20 @@ Each phase ends with something usable and its own pull request.
 
 - `release.yml` builds and attests the wheels and attaches them to a GitHub
   Release.
-- `docs/adopting.md` documents installing a pinned release, the `github`
-  reporter, exit codes, and the configuration file, for
-  `gh-aidlc-actions-workflows` to use (FR-074).
-- The reusable workflow itself is built in `gh-aidlc-actions-workflows` as a
-  separate piece of work. SC-007 is checked there.
+- `docs/adopting.md` documents installing a pinned release, the reusable
+  workflow, the `github` reporter, exit codes, and the configuration file
+  (FR-074).
+- The reusable workflow `.github/workflows/dpspec.yml` lives in this
+  repository (decision changed 2026-12-10). It downloads the pinned release
+  wheels, checks them against `SHA256SUMS` and their attestations, installs
+  them with `uv tool install`, and runs `lint`, then `diff`, fixture tests,
+  and `translate --check` with `--format github`. Later steps run only when
+  lint passes. Product selection for FR-072 is the CLI's `--affected-since`
+  option on `test` and `translate`, so the workflow holds no logic of its
+  own. `ci.yml` calls it on `examples/` with `source-ref`, which installs
+  dpspec from the commit under test instead of a release. SC-007, adoption by
+  a separate repository using only the documentation, is checked after the
+  first release.
 - Implemented: each package is released on its own from a tag
   `<package>-v<version>`, checked by `tools/release_tag.py`. `release.yml`
   runs CI and the performance job, builds every package from the tagged
@@ -516,6 +525,6 @@ Each phase ends with something usable and its own pull request.
 
 ## Out of Scope for This Plan
 
-The reusable workflow (built in `gh-aidlc-actions-workflows`), policy formats
+Policy formats
 and their translation (`authorization-sdlc-tools`), a contract registry, and
 the later-phase targets listed in the spec.

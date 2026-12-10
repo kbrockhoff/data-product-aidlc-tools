@@ -51,6 +51,20 @@ def main(
     """Lint, test, and translate data product specifications."""
 
 
+def _affected(root: Path, base: str | None) -> set[str] | None:
+    """Product directories affected since ``base``, or None for all (FR-072)."""
+    if base is None:
+        return None
+    from dpspec.diff.affected import affected_products
+    from dpspec.model.resolve import load_model
+
+    model, _ = load_model(root)
+    products = affected_products(root, base, model)
+    names = ", ".join(sorted(products)) or "none"
+    typer.echo(f"Products affected since {base}: {names}", err=True)
+    return products
+
+
 def _fail(message: str) -> typer.Exit:
     typer.echo(f"dpspec: {message}", err=True)
     return typer.Exit(EXIT_ERROR)
@@ -178,17 +192,28 @@ def translate(
     target: Annotated[
         list[str] | None, typer.Option("--target", "-t", help="Only bindings for this target.")
     ] = None,
+    affected_since: Annotated[
+        str | None,
+        typer.Option(
+            "--affected-since",
+            help="Only products changed since this git ref, and the products that consume them.",
+        ),
+    ] = None,
     output: Annotated[Format, typer.Option("--format", "-f", help="Output format.")] = Format.TEXT,
 ) -> None:
     """Generate platform definitions from each product and binding."""
+    from dpspec.diff.base import DiffError
     from dpspec.translate.registry import TranslatorError
     from dpspec.translate.run import translate as run_translate
 
     if not root.is_dir():
         raise _fail(f"{root} is not a directory")
     try:
-        result = run_translate(root, check=check, targets=set(target) if target else None)
-    except TranslatorError as error:
+        products = _affected(root, affected_since)
+        result = run_translate(
+            root, check=check, targets=set(target) if target else None, products=products
+        )
+    except (TranslatorError, DiffError) as error:
         raise _fail(str(error)) from error
     except Exception as error:  # report tool failures as exit 2, never as findings
         raise _fail(f"internal error: {error}") from error
@@ -248,9 +273,17 @@ def test_command(
     level: Annotated[
         str, typer.Option("--level", "-l", help="fixture, translation, or live.")
     ] = "fixture",
+    affected_since: Annotated[
+        str | None,
+        typer.Option(
+            "--affected-since",
+            help="Only products changed since this git ref, and the products that consume them.",
+        ),
+    ] = None,
     output: Annotated[Format, typer.Option("--format", "-f", help="Output format.")] = Format.TEXT,
 ) -> None:
     """Run contract quality rules on fixtures, or check translator output."""
+    from dpspec.diff.base import DiffError
     from dpspec.testing.fixture import TestToolMissing
     from dpspec.testing.run import Level, run_tests
 
@@ -261,8 +294,8 @@ def test_command(
     except ValueError as error:
         raise _fail(f"unknown level {level!r}; use fixture, translation, or live") from error
     try:
-        result = run_tests(root, chosen)
-    except (TestToolMissing, NotImplementedError) as error:
+        result = run_tests(root, chosen, products=_affected(root, affected_since))
+    except (TestToolMissing, NotImplementedError, DiffError) as error:
         raise _fail(str(error)) from error
     except Exception as error:  # report tool failures as exit 2, never as findings
         raise _fail(f"internal error: {error}") from error
