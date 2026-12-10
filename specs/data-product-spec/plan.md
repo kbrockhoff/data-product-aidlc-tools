@@ -482,12 +482,18 @@ Each phase ends with something usable and its own pull request.
   dpspec from the commit under test instead of a release. SC-007, adoption by
   a separate repository using only the documentation, is checked after the
   first release.
-- Implemented: each package is released on its own from a tag
-  `<package>-v<version>`, checked by `tools/release_tag.py`. `release.yml`
-  runs CI and the performance job, builds every package from the tagged
-  commit, smoke-tests the wheels outside the workspace, and attaches the
-  tagged package's wheel, sdist, and `SHA256SUMS` with build provenance
-  attestations. Nothing is published to PyPI; `docs/adopting.md` installs all
+- Implemented with release-please (changed 2026-12-10 from hand-pushed
+  tags): `release-please-config.json` and `.release-please-manifest.json`
+  define the three packages, each tagged `<package>-v<version>`. On pushes to
+  `main`, `release.yml` keeps a release pull request current and refreshes
+  `uv.lock` on it, because release-please cannot update the workspace
+  versions in the lockfile. When a release is created, it runs CI and the
+  performance job, builds every package from the tagged commit, checks the
+  tag with `tools/release_tag.py`, smoke-tests the wheels outside the
+  workspace, and attaches the package's wheel, sdist, and `SHA256SUMS` with
+  build provenance attestations. The secret `RELEASE_PLEASE_TOKEN` is
+  required, so the release pull request and its `uv.lock` commit trigger CI;
+  the workflow fails early without it. Nothing is published to PyPI; `docs/adopting.md` installs all
   dpspec packages by URL in one command, so none resolves from an index.
 - `tools/gen_docs.py` generates `docs/reference/` (CLI, rules, extensions,
   translators), and a unit test fails when the pages are stale.

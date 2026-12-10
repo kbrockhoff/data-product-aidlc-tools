@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -42,8 +43,17 @@ def test_invalid_tags(root: Path, tag: str, message: str) -> None:
         release_tag.check(tag, root)
 
 
-def test_workspace_packages_are_all_releasable() -> None:
-    assert set(release_tag.packages()) == {"dpspec", "dpspec-aws-lakehouse", "dpspec-dbt"}
-    workflow = (release_tag.ROOT / ".github/workflows/release.yml").read_text("utf-8")
-    for package in release_tag.packages():
-        assert f'"{package}-v*"' in workflow
+def test_release_please_covers_every_package_with_matching_tags() -> None:
+    config = json.loads((release_tag.ROOT / "release-please-config.json").read_text("utf-8"))
+    manifest = json.loads((release_tag.ROOT / ".release-please-manifest.json").read_text("utf-8"))
+    packages = release_tag.packages()
+    assert set(packages) == {"dpspec", "dpspec-aws-lakehouse", "dpspec-dbt"}
+    assert set(config["packages"]) == {f"packages/{name}" for name in packages}
+    assert set(manifest) == set(config["packages"])
+    assert config["tag-separator"] == "-" and config["include-v-in-tag"] is True
+    for path, package in config["packages"].items():
+        name = path.removeprefix("packages/")
+        assert package["package-name"] == package["component"] == name
+        # The tag release-please creates is the tag release_tag.py accepts.
+        tag = f"{package['component']}{config['tag-separator']}v{packages[name]}"
+        assert release_tag.check(tag) == (name, packages[name])

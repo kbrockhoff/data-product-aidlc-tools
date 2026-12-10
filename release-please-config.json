@@ -1,0 +1,24 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "python",
+  "include-component-in-tag": true,
+  "include-v-in-tag": true,
+  "tag-separator": "-",
+  "bump-minor-pre-major": true,
+  "initial-version": "0.1.0",
+  "separate-pull-requests": false,
+  "packages": {
+    "packages/dpspec": {
+      "package-name": "dpspec",
+      "component": "dpspec"
+    },
+    "packages/dpspec-aws-lakehouse": {
+      "package-name": "dpspec-aws-lakehouse",
+      "component": "dpspec-aws-lakehouse"
+    },
+    "packages/dpspec-dbt": {
+      "package-name": "dpspec-dbt",
+      "component": "dpspec-dbt"
+    }
+  }
+}

@@ -110,10 +110,30 @@ fixes and small changes that don't change behavior don't need a spec change.
 
 ### Releasing
 
-Each package is released on its own from a tag `<package>-v<version>`, for
-example `dpspec-v0.2.0`. Bump `version` in the package's `pyproject.toml`,
-merge, then push the tag. `release.yml` runs CI, builds and smoke-tests the
-wheels, attests them, and creates the GitHub Release.
+Releases are automated with [release-please](https://github.com/googleapis/release-please).
+On every push to `main`, it updates one release pull request that bumps the
+version and `CHANGELOG.md` of each package with releasable commits, based on
+their Conventional Commit types: before 1.0, `feat` bumps the minor version,
+`fix` the patch, and a breaking change (`!`) the minor. A follow-up job
+refreshes `uv.lock` on that pull request.
+
+Merging the release pull request tags each package as `<package>-v<version>`
+and creates its GitHub Release. `release.yml` then runs CI and the
+performance job, builds and smoke-tests the wheels, attests them, and
+attaches them with `SHA256SUMS` to the release. Do not create release tags or
+edit versions by hand; configuration is in `release-please-config.json` and
+`.release-please-manifest.json`.
+
+Maintainers set this up once:
+
+- Add the repository secret `RELEASE_PLEASE_TOKEN`, a fine-grained personal
+  access token or GitHub App token for this repository with **Contents**,
+  **Pull requests**, and **Issues** read and write. It is required: the
+  release workflow fails without it. With the default `GITHUB_TOKEN`, CI
+  would never run on the release pull request, because GitHub does not start
+  workflows for pull requests and commits created with that token.
+- Enable **Allow GitHub Actions to create and approve pull requests** under
+  Settings, Actions, General.
 
 ### Upgrading a Pinned Standard
 

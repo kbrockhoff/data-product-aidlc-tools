@@ -1,9 +1,10 @@
 """Check a release tag and print the package it releases (spec FR-061, FR-074).
 
-Each workspace package is released on its own, from a tag named
+Each workspace package is released on its own. release-please tags it
 ``<package>-v<version>``, for example ``dpspec-v0.2.0`` or
-``dpspec-dbt-v0.1.3``. The version must equal the one in the package's
-pyproject.toml. Prints GitHub Actions outputs::
+``dpspec-dbt-v0.1.3``, and release.yml checks that the version equals the one
+in the package's pyproject.toml before publishing. Prints GitHub Actions
+outputs::
 
     package=dpspec-dbt
     version=0.1.3
