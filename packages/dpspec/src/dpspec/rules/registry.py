@@ -23,6 +23,7 @@ class Family(StrEnum):
     NEU = "Neutrality"
     ACC = "Access policy"
     CMP = "Compatibility"
+    TRN = "Translation"
     CFG = "Configuration"
 
 
@@ -177,6 +178,26 @@ register(
          "A product in the same repository consumes a changed contract (FR-043)."),
     Rule("CMP021", INFO, "Consumers in other repositories not checked",
          "Finding consumers across repositories waits for a registry or catalog (FR-043)."),
+    Rule("TRN001", E, "Target cannot enforce an access, classification, or retention feature",
+         "The translator marked a fail-closed feature unsupported. translate fails, writes no"
+         " files, and the finding cannot be downgraded or suppressed (spec FR-065)."),
+    Rule("TRN002", W, "Feature not translated",
+         "The translator marked a feature unsupported. It is not in the output (FR-064)."),
+    Rule("TRN003", INFO, "Feature approximated",
+         "The target expresses the feature only approximately (FR-064)."),
+    Rule("TRN004", E, "Generated file out of date",
+         "translate --check found a committed generated file that differs from what the"
+         " specification generates, is missing, or is no longer generated (FR-067)."),
+    Rule("TRN005", E, "Binding settings invalid for translator",
+         "The binding's settings do not match the translator's settings schema."),
+    Rule("TRN006", E, "No translator for target",
+         "No installed translator on the allow list has the binding's target name (FR-061)."),
+    Rule("TRN007", E, "Translator wrote an invalid path",
+         "Output paths must be relative, inside the output directory, and not the coverage"
+         " file."),
+    Rule("TRN008", E, "Translator failed", "The translator raised an error."),
+    Rule("TRN009", E, "Product not translated because of lint errors",
+         "Translators take a validated model (FR-060); fix the lint errors first."),
     Rule("CFG001", E, "Suppression without a reason",
          "Every suppression in dpspec.yaml needs a rule, a path, and a reason. Suppressions"
          " without a reason are ignored."),

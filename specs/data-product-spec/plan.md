@@ -202,8 +202,8 @@ repositories were not checked (FR-043).
   and rules hit by datacontract-cli#1876 are reported as `not run` (research
   R1).
 - **Translation**: runs each MVP translator for the products under `examples/`,
-  compares with golden files in `tests/golden/`, and runs `dbt parse` and
-  `terraform validate`.
+  compares with the committed output under `examples/*/generated/`, and runs
+  `terraform validate` and `dbt build` or `dbt parse`.
 - **Live**: runs the same checks against Athena with short-lived credentials
   from the environment (OIDC in CI). The role reads product data only, and
   writes only to the query result location named in the binding. No product
@@ -236,6 +236,28 @@ class TranslationResult:
   compares with the committed output (FR-067).
 - `ResolvedProduct` and `CoverageEntry` are versioned with the core. A
   translator declares the range of interface versions it supports.
+- Implemented in `dpspec.translate`: `api.py` (the protocol, `Binding`,
+  `TranslationInput`, `CoverageEntry` with a `Category`), `registry.py`
+  (entry points and allow list), and `run.py` (the run).
+- The allow list is `translators.allow` in `dpspec.yaml`. Without it, only the
+  first-party translators are allowed, and only when they come from their own
+  distributions (`dpspec-aws-lakehouse`, `dpspec-dbt`). A translator that is
+  not allowed is never imported.
+- `translate` lints first and skips a product with lint errors (`TRN009`),
+  because translators take a validated model.
+- Output goes to `<product>/generated/<target>/<environment>/`, which belongs
+  to the generator: files the translator no longer writes are removed. Next
+  to the files the core writes `dpspec-coverage.json` with every coverage
+  entry, including `translated` ones.
+- Any error finding means nothing is written for any product. Otherwise all
+  outputs are staged in a temporary directory under the root and each output
+  directory is replaced.
+- Rules: `TRN001` unsupported access, classification, or retention feature
+  (error that configuration can neither downgrade nor suppress), `TRN002`
+  other unsupported feature, `TRN003` approximated, `TRN004` out-of-date file
+  in `--check`, `TRN005` invalid binding settings, `TRN006` no allowed
+  translator for the target, `TRN007` invalid output path, `TRN008`
+  translator failed, `TRN009` product has lint errors.
 
 ### AWS lakehouse translator
 
@@ -265,6 +287,25 @@ outputs and does not change the module:
 - Snapshot retention is `approximated` through table snapshot management.
   Row-level retention is `unsupported`, which fails the run.
 
+Implementation notes (package `dpspec-aws-lakehouse`):
+
+- The output is a Terraform module with two inputs, `tenant` (one entry of
+  the module's `tenants` output) and `lf_tag_vocabulary`, so it uses the
+  per-tenant namespaces, catalog IDs, and table buckets without changing the
+  module.
+- Tables come from storage components: every table-shaped schema object of
+  the contracts a storage component applies to. Document-shaped objects, such
+  as an API contract, are not tables.
+- Regulation tags use `for_each` over the vocabulary's regulations, with
+  `yes` for the access policy component's regulations and `no` otherwise.
+  Columns are tagged first, then the table gets the most restrictive values.
+- `maintenance_configuration` sets both compaction (S3 Tables default 512 MB)
+  and snapshot expiry, because the provider requires both. Checked with
+  `terraform validate` against provider 6.x.
+- Fine-grained policies and permitted purposes are reported as unsupported
+  in category `other` (`TRN002`), not `access`: they are applied by
+  `authorization-sdlc-tools`, so they must not fail every translation.
+
 ### dbt translator
 
 It writes a dbt project fragment:
@@ -281,6 +322,30 @@ It writes a dbt project fragment:
   with `arguments:`. Quality metrics map to built-in tests where possible, and
   to a small set of generic tests the translator writes into the project,
   including one for percentage thresholds (research R5).
+
+Implementation notes (package `dpspec-dbt`):
+
+- Models are the schema objects that transformation components write; the
+  model SQL stays in the dbt project. Sources are input ports with a
+  contract; an input port without one is `TRN002`.
+- One generic test, `dpspec_odcs_metric`, covers every library metric the
+  built-in tests cannot (thresholds, percentages, patterns, several columns,
+  row counts). `sql` rules become singular tests, and `text` rules go into
+  the model description.
+- dbt cannot enforce classification or data access, so both are
+  `approximated`: classification is recorded as meta and tags, and the model
+  access level comes from the access policy component.
+
+### Golden files and validators
+
+The translator output for `examples/` is committed under each product's
+`generated/` directory, as a product repository would commit it. Those files
+are the golden files: CI runs `translate examples --check`, and
+`tests/unit/test_golden.py` does the same offline. `tools/validate_targets.py`
+runs `terraform validate` on the AWS lakehouse output and a throwaway dbt
+project on the dbt output. It uses `dbt build` with the product's CSV
+fixtures when there are any, so enforced contracts and data tests run on
+DuckDB, and `dbt parse` otherwise.
 
 ### Reporters
 
@@ -321,7 +386,6 @@ examples/                         # fictional products, extended in phase 2
 tests/
   unit/
   mutation/                       # one broken copy per rule family
-  golden/                         # expected translator output
   third_party/                    # sample out-of-tree translator (SC-006)
 docs/
   reference/                      # generated
@@ -412,8 +476,8 @@ Each phase ends with something usable and its own pull request.
 | --- | --- | --- |
 | Unit | Loader positions, resolver, each rule, unit conversion, comparator | `tests/unit` |
 | Mutation | One broken product per rule family, each caught by exactly the intended rule | `tests/mutation` |
-| Golden | Translator output for every example and binding, run twice for byte equality | `tests/golden` |
-| Validator | `dbt parse` and `terraform validate` on golden output | CI |
+| Golden | Translator output for every example and binding, committed under `examples/*/generated/` and checked with `translate --check` | `tests/unit/test_golden.py`, CI |
+| Validator | `terraform validate`, and `dbt build` on fixtures or `dbt parse`, on the committed output | `tools/validate_targets.py`, CI |
 | Performance | 100 generated products, lint timed on a GitHub-hosted runner | CI, weekly and on release |
 | Live | Live tests against a non-production account | Manual or scheduled workflow |
 

@@ -1,0 +1,14 @@
+[project]
+name = "dpspec-dbt"
+version = "0.1.0"
+description = "dpspec translator: dbt sources, model properties, contracts, and data tests"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = ["dpspec>=0.1,<0.2", "ruamel.yaml>=0.18"]
+
+[project.entry-points."dpspec.translators"]
+dbt = "dpspec_dbt:DbtTranslator"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"

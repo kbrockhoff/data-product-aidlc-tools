@@ -5,6 +5,8 @@ requires-python = ">=3.12"
 [manifest]
 members = [
     "dpspec",
+    "dpspec-aws-lakehouse",
+    "dpspec-dbt",
     "dpspec-workspace",
 ]
 
@@ -64,6 +66,32 @@ requires-dist = [
 ]
 
 [[package]]
+name = "dpspec-aws-lakehouse"
+version = "0.1.0"
+source = { editable = "packages/dpspec-aws-lakehouse" }
+dependencies = [
+    { name = "dpspec" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "dpspec", editable = "packages/dpspec" }]
+
+[[package]]
+name = "dpspec-dbt"
+version = "0.1.0"
+source = { editable = "packages/dpspec-dbt" }
+dependencies = [
+    { name = "dpspec" },
+    { name = "ruamel-yaml" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "dpspec", editable = "packages/dpspec" },
+    { name = "ruamel-yaml", specifier = ">=0.18" },
+]
+
+[[package]]
 name = "dpspec-workspace"
 version = "0.0.0"
 source = { virtual = "." }
@@ -71,6 +99,8 @@ source = { virtual = "." }
 [package.dev-dependencies]
 dev = [
     { name = "dpspec" },
+    { name = "dpspec-aws-lakehouse" },
+    { name = "dpspec-dbt" },
     { name = "pyright" },
     { name = "pytest" },
     { name = "pyyaml" },
@@ -82,6 +112,8 @@ dev = [
 [package.metadata.requires-dev]
 dev = [
     { name = "dpspec", editable = "packages/dpspec" },
+    { name = "dpspec-aws-lakehouse", editable = "packages/dpspec-aws-lakehouse" },
+    { name = "dpspec-dbt", editable = "packages/dpspec-dbt" },
     { name = "pyright", specifier = ">=1.1.400" },
     { name = "pytest", specifier = ">=9" },
     { name = "pyyaml", specifier = ">=6" },

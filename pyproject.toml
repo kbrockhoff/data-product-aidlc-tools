@@ -14,10 +14,14 @@ members = ["packages/*"]
 
 [tool.uv.sources]
 dpspec = { workspace = true }
+dpspec-aws-lakehouse = { workspace = true }
+dpspec-dbt = { workspace = true }
 
 [dependency-groups]
 dev = [
   "dpspec",
+  "dpspec-aws-lakehouse",
+  "dpspec-dbt",
   "pytest>=9",
   "pyyaml>=6",
   "pyright>=1.1.400",
@@ -32,10 +36,16 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 
 [tool.pyright]
-include = ["packages/dpspec/src", "tools", "tests"]
+include = [
+  "packages/dpspec/src",
+  "packages/dpspec-aws-lakehouse/src",
+  "packages/dpspec-dbt/src",
+  "tools",
+  "tests",
+]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
-strict = ["packages/dpspec/src"]
+strict = ["packages/dpspec/src", "packages/dpspec-aws-lakehouse/src", "packages/dpspec-dbt/src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

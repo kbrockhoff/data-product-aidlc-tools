@@ -134,7 +134,12 @@ uv run pytest
 python tools/vendor_schemas.py
 python tools/build_strict_schemas.py
 uv run dpspec lint examples
+uv run dpspec translate examples --check
+uv run python tools/validate_targets.py examples   # needs terraform and network access
 ```
+
+After changing a translator, run `uv run dpspec translate examples` and commit
+the regenerated files under `examples/*/generated/` with the change.
 
 ### Test Structure
 

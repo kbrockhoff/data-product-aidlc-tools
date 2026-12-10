@@ -1,0 +1,14 @@
+[project]
+name = "dpspec-aws-lakehouse"
+version = "0.1.0"
+description = "dpspec translator: Iceberg tables and Lake Formation tags for terraform-aws-lakehouse"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = ["dpspec>=0.1,<0.2"]
+
+[project.entry-points."dpspec.translators"]
+aws-lakehouse = "dpspec_aws_lakehouse:AwsLakehouseTranslator"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"

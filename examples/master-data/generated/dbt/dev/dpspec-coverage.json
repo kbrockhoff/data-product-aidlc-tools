@@ -1,0 +1,192 @@
+{
+  "product": "master-data",
+  "binding": "master-data/bindings/dbt.dev.yaml",
+  "target": "dbt",
+  "environment": "dev",
+  "translator": {
+    "name": "dbt",
+    "version": "0.1.0"
+  },
+  "coverage": [
+    {
+      "feature": "fine-grained policies and permitted purposes",
+      "category": "other",
+      "status": "unsupported",
+      "file": "master-data/components/customer-access.component.yaml",
+      "line": 12,
+      "pointer": "/spec",
+      "reason": "applied by authorization-sdlc-tools, not by dbt"
+    },
+    {
+      "feature": "access to customer_consents",
+      "category": "access",
+      "status": "approximated",
+      "file": "master-data/components/customer-access.component.yaml",
+      "line": 13,
+      "pointer": "/spec/sensitivity",
+      "reason": "dbt access protected limits ref() use, not data access"
+    },
+    {
+      "feature": "access to customer_source_ids",
+      "category": "access",
+      "status": "approximated",
+      "file": "master-data/components/customer-access.component.yaml",
+      "line": 13,
+      "pointer": "/spec/sensitivity",
+      "reason": "dbt access protected limits ref() use, not data access"
+    },
+    {
+      "feature": "access to customers",
+      "category": "access",
+      "status": "approximated",
+      "file": "master-data/components/customer-access.component.yaml",
+      "line": 13,
+      "pointer": "/spec/sensitivity",
+      "reason": "dbt access protected limits ref() use, not data access"
+    },
+    {
+      "feature": "transformation customer-merge",
+      "category": "transformation",
+      "status": "approximated",
+      "file": "master-data/components/customer-merge.component.yaml",
+      "line": 11,
+      "pointer": "/spec",
+      "reason": "model SQL stays in the dbt project (see transform/customer_merge.sql)"
+    },
+    {
+      "feature": "classification of customers",
+      "category": "classification",
+      "status": "approximated",
+      "file": "master-data/contracts/customer-360.odcs.yaml",
+      "line": 27,
+      "pointer": "/schema/0",
+      "reason": "recorded as meta and tags; the warehouse enforces access"
+    },
+    {
+      "feature": "model customers",
+      "category": "schema",
+      "status": "translated",
+      "file": "master-data/contracts/customer-360.odcs.yaml",
+      "line": 27,
+      "pointer": "/schema/0",
+      "reason": ""
+    },
+    {
+      "feature": "quality customer_id_unique on customers.customer_id",
+      "category": "quality",
+      "status": "translated",
+      "file": "master-data/contracts/customer-360.odcs.yaml",
+      "line": 48,
+      "pointer": "/schema/0/properties/0/quality/0",
+      "reason": ""
+    },
+    {
+      "feature": "quality segment_present on customers.segment",
+      "category": "quality",
+      "status": "translated",
+      "file": "master-data/contracts/customer-360.odcs.yaml",
+      "line": 75,
+      "pointer": "/schema/0/properties/2/quality/0",
+      "reason": ""
+    },
+    {
+      "feature": "quality billing_region_present on customers.billing_region",
+      "category": "quality",
+      "status": "translated",
+      "file": "master-data/contracts/customer-360.odcs.yaml",
+      "line": 109,
+      "pointer": "/schema/0/properties/4/quality/0",
+      "reason": ""
+    },
+    {
+      "feature": "quality no_duplicate_customers on customers",
+      "category": "quality",
+      "status": "approximated",
+      "file": "master-data/contracts/customer-360.odcs.yaml",
+      "line": 128,
+      "pointer": "/schema/0/quality/0",
+      "reason": "text rules are for people; kept in the model description"
+    },
+    {
+      "feature": "quality correct_merges on customers",
+      "category": "quality",
+      "status": "approximated",
+      "file": "master-data/contracts/customer-360.odcs.yaml",
+      "line": 135,
+      "pointer": "/schema/0/quality/1",
+      "reason": "text rules are for people; kept in the model description"
+    },
+    {
+      "feature": "classification of customer_source_ids",
+      "category": "classification",
+      "status": "approximated",
+      "file": "master-data/contracts/customer-360.odcs.yaml",
+      "line": 142,
+      "pointer": "/schema/1",
+      "reason": "recorded as meta and tags; the warehouse enforces access"
+    },
+    {
+      "feature": "model customer_source_ids",
+      "category": "schema",
+      "status": "translated",
+      "file": "master-data/contracts/customer-360.odcs.yaml",
+      "line": 142,
+      "pointer": "/schema/1",
+      "reason": ""
+    },
+    {
+      "feature": "classification of customer_consents",
+      "category": "classification",
+      "status": "approximated",
+      "file": "master-data/contracts/customer-360.odcs.yaml",
+      "line": 179,
+      "pointer": "/schema/2",
+      "reason": "recorded as meta and tags; the warehouse enforces access"
+    },
+    {
+      "feature": "model customer_consents",
+      "category": "schema",
+      "status": "translated",
+      "file": "master-data/contracts/customer-360.odcs.yaml",
+      "line": 179,
+      "pointer": "/schema/2",
+      "reason": ""
+    },
+    {
+      "feature": "source crm-system",
+      "category": "schema",
+      "status": "unsupported",
+      "file": "master-data/product.bitol.yaml",
+      "line": 28,
+      "pointer": "/inputPorts/0",
+      "reason": "the input port has no contract; declare its tables in the dbt project"
+    },
+    {
+      "feature": "source billing-system",
+      "category": "schema",
+      "status": "unsupported",
+      "file": "master-data/product.bitol.yaml",
+      "line": 31,
+      "pointer": "/inputPorts/1",
+      "reason": "the input port has no contract; declare its tables in the dbt project"
+    },
+    {
+      "feature": "source support-system",
+      "category": "schema",
+      "status": "unsupported",
+      "file": "master-data/product.bitol.yaml",
+      "line": 34,
+      "pointer": "/inputPorts/2",
+      "reason": "the input port has no contract; declare its tables in the dbt project"
+    },
+    {
+      "feature": "source loyalty-system",
+      "category": "schema",
+      "status": "unsupported",
+      "file": "master-data/product.bitol.yaml",
+      "line": 37,
+      "pointer": "/inputPorts/3",
+      "reason": "the input port has no contract; declare its tables in the dbt project"
+    }
+  ]
+}

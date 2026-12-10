@@ -46,6 +46,8 @@ class Config:
     fail_on: Severity = Severity.ERROR
     severities: dict[str, Severity | None] = field(default_factory=dict[str, Severity | None])
     suppressions: list[Suppression] = field(default_factory=list[Suppression])
+    # Translator names translate may load; None means the first-party defaults (FR-061).
+    translators: list[str] | None = None
 
 
 @cache
@@ -81,6 +83,9 @@ def load_config(root: Path) -> tuple[Config, list[Finding]]:
     findings: list[Finding] = []
     known = {r.id for r in registry.all_rules()}
     config = Config(fail_on=Severity(data.get("failOn", "error")))
+    if "translators" in data:
+        allow = cast(dict[str, list[str]], data["translators"]).get("allow", [])
+        config.translators = sorted(allow)
     for rule_id, level in cast(dict[str, str], data.get("rules", {})).items():
         if rule_id not in known:
             findings.append(_bad(doc, pointer("rules", rule_id), f"unknown rule {rule_id}"))

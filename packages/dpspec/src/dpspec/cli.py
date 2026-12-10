@@ -164,3 +164,77 @@ def diff(
         text = to_sections(sections, len(result.suppressed), header)
     sys.stdout.write(text)
     raise typer.Exit(EXIT_FINDINGS if failed else EXIT_OK)
+
+
+@app.command()
+def translate(
+    root: Annotated[
+        Path, typer.Argument(help="Repository or directory to translate.", file_okay=False)
+    ] = Path("."),
+    check: Annotated[
+        bool,
+        typer.Option("--check", help="Write nothing; fail if committed output is out of date."),
+    ] = False,
+    target: Annotated[
+        list[str] | None, typer.Option("--target", "-t", help="Only bindings for this target.")
+    ] = None,
+    output: Annotated[Format, typer.Option("--format", "-f", help="Output format.")] = Format.TEXT,
+) -> None:
+    """Generate platform definitions from each product and binding."""
+    from dpspec.translate.registry import TranslatorError
+    from dpspec.translate.run import translate as run_translate
+
+    if not root.is_dir():
+        raise _fail(f"{root} is not a directory")
+    try:
+        result = run_translate(root, check=check, targets=set(target) if target else None)
+    except TranslatorError as error:
+        raise _fail(str(error)) from error
+    except Exception as error:  # report tool failures as exit 2, never as findings
+        raise _fail(f"internal error: {error}") from error
+    failed = result.failed()
+    command = "translate --check" if check else "translate"
+    if output is Format.JSON:
+        text = to_json(command, result.findings, result.suppressed, result.config.fail_on, failed)
+    elif output is Format.GITHUB:
+        prefix = os.path.relpath(root.resolve(), Path.cwd().resolve()).replace(os.sep, "/")
+        text = to_github(result.findings, prefix)
+    else:
+        text = to_text(result.findings, len(result.suppressed))
+        if check:
+            text = f"Checked {len(result.outputs)} output directory(ies).\n" + text
+        elif result.written:
+            text = "".join(f"wrote {d}\n" for d in result.written) + text
+        elif result.outputs:
+            text = "Nothing written because of errors.\n" + text
+    sys.stdout.write(text)
+    raise typer.Exit(EXIT_FINDINGS if failed else EXIT_OK)
+
+
+@app.command()
+def targets(
+    root: Annotated[
+        Path, typer.Argument(help="Repository whose dpspec.yaml holds the allow list.")
+    ] = Path("."),
+) -> None:
+    """List installed translators, whether they are allowed, and their features."""
+    from dpspec.config import load_config
+    from dpspec.translate.registry import TranslatorError, installed, load
+
+    config, _ = load_config(root) if root.is_dir() else (None, [])
+    allow = config.translators if config else None
+    found = installed(allow)
+    if not found:
+        typer.echo("No translators installed.")
+        return
+    try:
+        loaded = load(allow)
+    except TranslatorError as error:
+        raise _fail(str(error)) from error
+    for item in found:
+        translator = loaded.get(item.name) if item.allowed else None
+        version = translator.version if translator else item.version or "?"
+        state = "allowed" if item.allowed else "not allowed (add it to translators.allow)"
+        typer.echo(f"{item.name} {version}\t{item.distribution or '?'}\t{state}")
+        for feature in translator.features if translator else ():
+            typer.echo(f"  {feature.category.value:<15} {feature.name}: {feature.description}")
