@@ -19,7 +19,7 @@ dpspec-dbt = { workspace = true }
 
 [dependency-groups]
 dev = [
-  "dpspec",
+  "dpspec[test]",
   "dpspec-aws-lakehouse",
   "dpspec-dbt",
   "pytest>=9",
@@ -50,3 +50,9 @@ strict = ["packages/dpspec/src", "packages/dpspec-aws-lakehouse/src", "packages/
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+# Deprecations raised inside datacontract-cli's dependencies, not in dpspec.
+filterwarnings = [
+  "ignore::DeprecationWarning:ibis",
+  "ignore::DeprecationWarning:ibis.*",
+  "ignore:The 'future.infer_string' option is deprecated:Warning",
+]

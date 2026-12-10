@@ -29,6 +29,10 @@ Consequences for the plan:
 - Open issue datacontract-cli#1876: two schema-level rules of the same metric
   share a check key, which gives false results. The adapter detects duplicate
   keys and reports those rules as `not run`, until the issue is fixed.
+  Verified in the Phase 5 spike with 1.2.12: the collision breaks every check
+  on that schema object ("Duplicate column name ... in result set"), not just
+  the two rules. The adapter therefore removes colliding rules from the
+  contract before running it (`TST006`).
 - Open issue datacontract-cli#1485: SQL rules have no percentage thresholds.
   Contracts must express SQL thresholds in the query result.
 - Pin `datacontract-cli[duckdb,athena]~=1.2.12`. It releases about weekly, and
@@ -37,7 +41,9 @@ Consequences for the plan:
   binding names a dedicated result location, and the live-test role may write
   only there. Spec FR-053 is met because no product data is changed.
 
-Not verified: an end-to-end run on the examples. Phase 5 starts with a spike.
+Verified in Phase 5: an end-to-end run on the Customer 360 fixtures, with
+the contract passed as a string and a `local` server added in memory, so the
+committed contract keeps no `servers`.
 
 ## R2: Official schema files
 

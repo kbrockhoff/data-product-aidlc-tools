@@ -201,6 +201,17 @@ repositories were not checked (FR-043).
   `qualityId`. Rules without an `id`, `text` rules, non-native `custom` rules,
   and rules hit by datacontract-cli#1876 are reported as `not run` (research
   R1).
+- Implemented in `dpspec.testing`: `prepare.py` builds the copy of the
+  contract that is run, `fixture.py` runs it and maps checks to findings, and
+  `run.py` selects the level. Fixtures are found at
+  `<product>/tests/fixtures/<contract file stem>/<object>.csv` (or
+  `.parquet`). datacontract-cli is the optional extra `dpspec[test]`.
+- Rules: `TST001` quality rule failed, `TST002` schema check failed (required,
+  enum, unique, primary key, relationship), `TST003` check could not be
+  evaluated, `TST004` not run (text rules, or no check produced), `TST005`
+  rule without an id, `TST006` not run because of datacontract-cli#1876,
+  `TST007` failed at warning severity, `TST010` passed. Tests stop when lint
+  has errors.
 - **Translation**: runs each MVP translator for the products under `examples/`,
   compares with the committed output under `examples/*/generated/`, and runs
   `terraform validate` and `dbt build` or `dbt parse`.

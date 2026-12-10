@@ -66,8 +66,8 @@ def test_mutation_is_caught_by_exactly_the_intended_rules(
 def test_every_registered_rule_is_covered() -> None:
     covered = {rule for case in CASES for rule in case["expect"]} | set(SUITE["not_covered"])
     # Compatibility and translation rules come from diff and translate, not lint; they are
-    # covered by tests/unit/test_diff.py and tests/unit/test_translate.py.
-    other_commands = {registry.Family.CMP, registry.Family.TRN}
+    # covered by tests/unit/test_diff.py, test_translate.py, and test_fixture_tests.py.
+    other_commands = {registry.Family.CMP, registry.Family.TRN, registry.Family.TST}
     registered = {
         r.id for r in registry.all_rules() if not r.retired and r.family not in other_commands
     }

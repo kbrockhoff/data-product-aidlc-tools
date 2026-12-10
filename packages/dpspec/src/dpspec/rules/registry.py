@@ -24,6 +24,7 @@ class Family(StrEnum):
     ACC = "Access policy"
     CMP = "Compatibility"
     TRN = "Translation"
+    TST = "Specification tests"
     CFG = "Configuration"
 
 
@@ -198,6 +199,25 @@ register(
     Rule("TRN008", E, "Translator failed", "The translator raised an error."),
     Rule("TRN009", E, "Product not translated because of lint errors",
          "Translators take a validated model (FR-060); fix the lint errors first."),
+    Rule("TST001", E, "Quality rule failed",
+         "A contract quality rule failed on the test data (spec FR-051, FR-053)."),
+    Rule("TST002", E, "Schema check failed",
+         "The test data breaks the contract schema: a required, enum, unique, primary key,"
+         " or relationship check failed."),
+    Rule("TST003", W, "Check could not be evaluated",
+         "The test engine could not evaluate a check or a contract, for example because a"
+         " fixture file is unreadable."),
+    Rule("TST004", INFO, "Quality rule not run",
+         "The rule cannot be run by a machine, such as a text rule, or the engine produced no"
+         " check for it."),
+    Rule("TST005", W, "Quality rule without an id",
+         "A quality rule needs an id so its result can be reported; it was not run."),
+    Rule("TST006", W, "Quality rule not run because of an engine limitation",
+         "Several rules of the same metric on one object or property share a check key in"
+         " datacontract-cli (issue 1876); they were not run."),
+    Rule("TST007", W, "Quality rule failed at warning severity",
+         "A quality rule with severity warning failed on the test data."),
+    Rule("TST010", INFO, "Quality rule passed", "A contract quality rule passed."),
     Rule("CFG001", E, "Suppression without a reason",
          "Every suppression in dpspec.yaml needs a rule, a path, and a reason. Suppressions"
          " without a reason are ignored."),

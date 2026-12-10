@@ -11,6 +11,10 @@ dependencies = [
   "typer>=0.16",
 ]
 
+[project.optional-dependencies]
+# Fixture and live tests run contract checks through datacontract-cli (research R1).
+test = ["datacontract-cli[duckdb,csv]~=1.2.12"]
+
 [project.scripts]
 dpspec = "dpspec.cli:app"
 

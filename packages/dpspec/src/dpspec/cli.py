@@ -238,3 +238,49 @@ def targets(
         typer.echo(f"{item.name} {version}\t{item.distribution or '?'}\t{state}")
         for feature in translator.features if translator else ():
             typer.echo(f"  {feature.category.value:<15} {feature.name}: {feature.description}")
+
+
+@app.command(name="test")
+def test_command(
+    root: Annotated[
+        Path, typer.Argument(help="Repository or directory to test.", file_okay=False)
+    ] = Path("."),
+    level: Annotated[
+        str, typer.Option("--level", "-l", help="fixture, translation, or live.")
+    ] = "fixture",
+    output: Annotated[Format, typer.Option("--format", "-f", help="Output format.")] = Format.TEXT,
+) -> None:
+    """Run contract quality rules on fixtures, or check translator output."""
+    from dpspec.testing.fixture import TestToolMissing
+    from dpspec.testing.run import Level, run_tests
+
+    if not root.is_dir():
+        raise _fail(f"{root} is not a directory")
+    try:
+        chosen = Level(level)
+    except ValueError as error:
+        raise _fail(f"unknown level {level!r}; use fixture, translation, or live") from error
+    try:
+        result = run_tests(root, chosen)
+    except (TestToolMissing, NotImplementedError) as error:
+        raise _fail(str(error)) from error
+    except Exception as error:  # report tool failures as exit 2, never as findings
+        raise _fail(f"internal error: {error}") from error
+    failed = result.failed()
+    if output is Format.JSON:
+        text = to_json(
+            f"test --level {chosen.value}",
+            result.findings,
+            result.suppressed,
+            result.config.fail_on,
+            failed,
+        )
+    elif output is Format.GITHUB:
+        prefix = os.path.relpath(root.resolve(), Path.cwd().resolve()).replace(os.sep, "/")
+        text = to_github(result.findings, prefix)
+    else:
+        text = f"Tested {result.ran} item(s) at the {chosen.value} level.\n" + to_text(
+            result.findings, len(result.suppressed)
+        )
+    sys.stdout.write(text)
+    raise typer.Exit(EXIT_FINDINGS if failed else EXIT_OK)

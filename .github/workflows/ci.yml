@@ -53,8 +53,18 @@ jobs:
       - name: Lint example products
         run: uv run dpspec lint examples --format github
 
+      - name: Fixture tests of example products
+        run: uv run dpspec test examples --level fixture --format github
+
       - name: Check committed translator output
         run: uv run dpspec translate examples --check --format github
+
+      - name: Third-party translator from outside the workspace
+        env:
+          DPSPEC_REQUIRE_THIRD_PARTY: "1"
+        run: |
+          uv pip install ./tests/third_party/dpspec-data-dictionary
+          uv run --no-sync pytest tests/unit/test_third_party.py
 
   validate-targets:
     name: Validate translator output with target tools
