@@ -473,6 +473,17 @@ Each phase ends with something usable and its own pull request.
   `gh-aidlc-actions-workflows` to use (FR-074).
 - The reusable workflow itself is built in `gh-aidlc-actions-workflows` as a
   separate piece of work. SC-007 is checked there.
+- Implemented: each package is released on its own from a tag
+  `<package>-v<version>`, checked by `tools/release_tag.py`. `release.yml`
+  runs CI and the performance job, builds every package from the tagged
+  commit, smoke-tests the wheels outside the workspace, and attaches the
+  tagged package's wheel, sdist, and `SHA256SUMS` with build provenance
+  attestations. Nothing is published to PyPI; `docs/adopting.md` installs all
+  dpspec packages by URL in one command, so none resolves from an index.
+- `tools/gen_docs.py` generates `docs/reference/` (CLI, rules, extensions,
+  translators), and a unit test fails when the pages are stale.
+- `tools/perf_lint.py` lints 100+ copies of the examples with rewritten ids;
+  `performance.yml` runs it weekly, on demand, and before each release.
 
 ### Phase 7: Third-party translator (US7, P3)
 

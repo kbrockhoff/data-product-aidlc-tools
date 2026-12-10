@@ -106,6 +106,14 @@ fixes and small changes that don't change behavior don't need a spec change.
    needs a location with a line and a suggested fix where one exists.
 3. Add a case to `tests/mutation/cases.yaml` that is caught by exactly the new
    rule. The suite fails if a registered rule has no case.
+4. Regenerate the reference pages with `uv run python tools/gen_docs.py --write`.
+
+### Releasing
+
+Each package is released on its own from a tag `<package>-v<version>`, for
+example `dpspec-v0.2.0`. Bump `version` in the package's `pyproject.toml`,
+merge, then push the tag. `release.yml` runs CI, builds and smoke-tests the
+wheels, attests them, and creates the GitHub Release.
 
 ### Upgrading a Pinned Standard
 
@@ -135,6 +143,8 @@ python tools/vendor_schemas.py
 python tools/build_strict_schemas.py
 uv run dpspec lint examples
 uv run dpspec translate examples --check
+uv run dpspec test examples
+uv run python tools/gen_docs.py             # reference pages are current
 uv run python tools/validate_targets.py examples   # needs terraform and network access
 ```
 

@@ -44,11 +44,13 @@ include = [
   "tests",
 ]
 pythonVersion = "3.12"
+extraPaths = ["tools"]  # tests import tools/*.py scripts
 typeCheckingMode = "standard"
 strict = ["packages/dpspec/src", "packages/dpspec-aws-lakehouse/src", "packages/dpspec-dbt/src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tools"]  # tests import tools/*.py scripts
 addopts = "-ra --strict-markers"
 # Deprecations raised inside datacontract-cli's dependencies, not in dpspec.
 filterwarnings = [
