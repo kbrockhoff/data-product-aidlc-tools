@@ -77,3 +77,40 @@ def test_cli_limits_translate_and_test(repo: Path) -> None:
 def test_cli_unknown_ref_exits_2(repo: Path) -> None:
     result = runner.invoke(app, ["translate", str(repo), "--check", "--affected-since", "nope"])
     assert result.exit_code == EXIT_ERROR
+
+
+def test_shared_code_outside_the_product_affects_it(repo: Path) -> None:
+    (repo / "shared").mkdir()
+    (repo / "master-data/transform/customer_merge.sql").rename(repo / "shared/merge.sql")
+    component = repo / "master-data/components/customer-merge.component.yaml"
+    component.write_text(
+        component.read_text("utf-8").replace(
+            "path: transform/customer_merge.sql", "path: ../shared/merge.sql"
+        ),
+        "utf-8",
+    )
+    git("add", "-A", cwd=repo)
+    git("commit", "-q", "-m", "share", cwd=repo)
+    git("tag", "-f", "base", cwd=repo)
+    assert affected(repo) == set()
+    append(repo / "shared/merge.sql", "-- tweak\n")
+    assert affected(repo) == {"master-data", *CONSUMERS}
+
+
+def test_shared_policy_outside_the_product_affects_it(repo: Path) -> None:
+    (repo / "policies").mkdir()
+    (repo / "master-data/policies/customer-360.policy.yaml").rename(
+        repo / "policies/customer-360.policy.yaml"
+    )
+    component = repo / "master-data/components/customer-access.component.yaml"
+    component.write_text(
+        component.read_text("utf-8").replace(
+            "path: policies/customer-360.policy.yaml", "path: ../policies/customer-360.policy.yaml"
+        ),
+        "utf-8",
+    )
+    git("add", "-A", cwd=repo)
+    git("commit", "-q", "-m", "share", cwd=repo)
+    git("tag", "-f", "base", cwd=repo)
+    append(repo / "policies/customer-360.policy.yaml", "# tweak\n")
+    assert "master-data" in affected(repo)

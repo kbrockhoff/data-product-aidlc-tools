@@ -33,7 +33,7 @@ from jsonschema import Draft202012Validator
 
 from dpspec.config import Config, Suppression
 from dpspec.findings import Finding, Location, Severity, sort_findings
-from dpspec.lint import apply_config, lint
+from dpspec.lint import LintResult, apply_config, lint
 from dpspec.model.resolve import Product
 from dpspec.model.yamldoc import YamlDocument, pointer
 from dpspec.rules import registry as rules
@@ -76,6 +76,8 @@ class TranslateResult:
     findings: list[Finding]
     outputs: list[Output] = field(default_factory=list[Output])
     written: list[str] = field(default_factory=list[str])  # output directories replaced
+    removed: list[str] = field(default_factory=list[str])  # orphaned output directories removed
+    products: set[str] | None = None  # product directories selected, None for all
     suppressed: list[tuple[Finding, Suppression]] = field(
         default_factory=list[tuple[Finding, Suppression]]
     )
@@ -315,24 +317,65 @@ def compare_output(root: Path, output: Output) -> list[Finding]:
     return findings
 
 
-def _write(root: Path, outputs: list[Output]) -> list[str]:
-    """Stage every output, then replace each output directory with its staged copy."""
-    if not outputs:
-        return []
+def _write(root: Path, outputs: list[Output], remove: list[str]) -> None:
+    """Replace each output directory and remove orphans, all or nothing.
+
+    Everything is staged first. Existing directories are moved aside, not
+    deleted, until every move has succeeded; on any failure they are moved back.
+    """
+    if not outputs and not remove:
+        return
     with tempfile.TemporaryDirectory(prefix=".dpspec-staging-", dir=root) as tmp:
         staging = Path(tmp)
         for index, output in enumerate(outputs):
             for name, content in output.files.items():
-                target = staging / str(index) / name
+                target = staging / "new" / str(index) / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(content)
-        for index, output in enumerate(outputs):
-            final = root / output.directory
-            if final.exists():
-                shutil.rmtree(final)
-            final.parent.mkdir(parents=True, exist_ok=True)
-            (staging / str(index)).replace(final)
-    return [o.directory for o in outputs]
+        (staging / "old").mkdir()
+        moved: list[tuple[Path, Path | None]] = []  # (final, its previous content)
+        try:
+            for index, output in enumerate(outputs):
+                final = root / output.directory
+                backup = None
+                if final.exists():
+                    backup = staging / "old" / f"out-{index}"
+                    final.replace(backup)
+                moved.append((final, backup))
+                final.parent.mkdir(parents=True, exist_ok=True)
+                (staging / "new" / str(index)).replace(final)
+            for index, directory in enumerate(remove):
+                final = root / directory
+                backup = staging / "old" / f"orphan-{index}"
+                final.replace(backup)
+                moved.append((final, backup))
+        except BaseException:
+            for final, backup in reversed(moved):
+                if final.exists():
+                    shutil.rmtree(final)
+                if backup is not None and backup.exists():
+                    backup.replace(final)
+            raise
+    for directory in remove:  # then generated/<target>/ and generated/ when empty
+        target_dir = (root / directory).parent
+        for parent in (target_dir, target_dir.parent):
+            if parent.is_dir() and not any(parent.iterdir()):
+                parent.rmdir()
+
+
+def orphaned_outputs(
+    root: Path, product: Product, expected: set[str], targets: set[str] | None
+) -> list[str]:
+    """Output directories under the product with no binding that produces them."""
+    base = root / product.directory / GENERATED_DIR
+    found: list[str] = []
+    for directory in sorted(base.glob("*/*")):
+        if not directory.is_dir() or (targets is not None and directory.parent.name not in targets):
+            continue
+        relative = directory.relative_to(root).as_posix()
+        if relative not in expected:
+            found.append(relative)
+    return found
 
 
 def translate(
@@ -342,24 +385,36 @@ def translate(
     targets: set[str] | None = None,
     translators: dict[str, Translator] | None = None,
     products: set[str] | None = None,
+    affected_since: str | None = None,
+    linted: LintResult | None = None,
 ) -> TranslateResult:
     """Translate every product under ``root``.
 
     ``translators`` replaces the allow-listed entry points, for tests and for
-    embedding. ``products`` limits the run to those product directories.
+    embedding. ``products`` limits the run to those product directories, and
+    ``affected_since`` to the products affected since that git ref (FR-072).
+    ``linted`` reuses a lint result of the same root instead of linting again.
     Raises registry.TranslatorError when an allowed translator cannot be
     loaded.
     """
-    linted = lint(root)
+    linted = linted or lint(root)
     config = linted.config
+    if affected_since is not None:
+        from dpspec.diff.affected import affected_products
+
+        affected = affected_products(root, affected_since, linted.model)
+        products = affected if products is None else products & affected
     loaded = translators if translators is not None else registry.load(config.translators)
     findings: list[Finding] = []
     outputs: list[Output] = []
+    orphans: list[str] = []
     for product in linted.model.products:
         if products is not None and product.directory not in products:
             continue
         bindings = [_binding(doc) for doc in product.files.bindings]
         bindings = [b for b in bindings if targets is None or b.target in targets]
+        expected = {output_directory(product, b) for b in bindings}
+        orphans += orphaned_outputs(root, product, expected, targets)
         if not bindings:
             continue
         product_errors = _product_errors(product, linted.findings)
@@ -387,15 +442,27 @@ def translate(
     if check:
         for output in outputs:
             findings += compare_output(root, output)
+        findings += [
+            Finding(
+                "TRN010",
+                Severity.ERROR,
+                "generated directory has no binding that produces it",
+                Location(directory, "", 1, 1),
+                "Delete the directory, or restore its binding; dpspec translate removes it.",
+            )
+            for directory in orphans
+        ]
     unknown = {f.rule_id for f in findings} - {r.id for r in rules.all_rules()}
     if unknown:
         raise RuntimeError(f"unregistered rule ids: {sorted(unknown)}")
     fixed = [f for f in findings if f.rule_id in NOT_DOWNGRADABLE]
     active, suppressed = apply_config([f for f in findings if f not in fixed], config)
     active = sort_findings(active + [replace(f, severity=Severity.ERROR) for f in fixed])
-    result = TranslateResult(config, active, outputs, suppressed=suppressed)
+    result = TranslateResult(config, active, outputs, suppressed=suppressed, products=products)
     if not check and not any(f.severity is Severity.ERROR for f in active):
-        result.written = _write(root, outputs)
+        _write(root, outputs, orphans)
+        result.written = [o.directory for o in outputs]
+        result.removed = orphans
     return result
 
 
@@ -406,6 +473,7 @@ __all__ = [
     "TranslateResult",
     "compare_output",
     "header",
+    "orphaned_outputs",
     "output_directory",
     "translate",
     "translate_binding",

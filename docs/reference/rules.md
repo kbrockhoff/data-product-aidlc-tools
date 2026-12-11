@@ -93,6 +93,7 @@ can change them under `rules`, except where a rule says it cannot.
 | CMP003 | info | Compatible contract change | A contract change that FR-040 does not classify as breaking. |
 | CMP004 | warning | SLA change in an unknown direction | An SLA on a published output port changed, but its property or unit has no direction in mappings.yaml contractSla, so diff cannot tell whether it weakens. |
 | CMP005 | warning | Contract removed | A contract was deleted. Consumers lose their input; deprecate or retire it first. |
+| CMP006 | error | Contract id changed | A contract file keeps its path but declares a new id. Consumers name contracts by id, so they lose their input; no version increment makes this compatible. |
 | CMP010 | info | Business change | Pricing, license, or the offered SLA changed in the business document (FR-042). |
 | CMP020 | info | Affected consumer | A product in the same repository consumes a changed contract (FR-043). |
 | CMP021 | info | Consumers in other repositories not checked | Finding consumers across repositories waits for a registry or catalog (FR-043). |
@@ -110,6 +111,7 @@ can change them under `rules`, except where a rule says it cannot.
 | TRN007 | error | Translator wrote an invalid path | Output paths must be relative, inside the output directory, and not the coverage file. |
 | TRN008 | error | Translator failed | The translator raised an error. |
 | TRN009 | error | Product not translated because of lint errors | Translators take a validated model (FR-060); fix the lint errors first. |
+| TRN010 | error | Generated directory without a binding | translate --check found a generated/&lt;target>/&lt;environment> directory that no binding produces, for example after a binding was renamed or deleted. translate removes it. |
 
 ## TST: Specification tests
 

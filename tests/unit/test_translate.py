@@ -334,3 +334,69 @@ def test_cli_translate_without_translators_reports_trn006(
     result = runner.invoke(app, ["translate", str(repo)])
     assert result.exit_code == EXIT_FINDINGS
     assert result.stdout.count("TRN006") == 2
+
+
+# --- orphaned output and all-or-nothing writes (FR-065, FR-067) ----------------
+
+
+def both(repo: Path, **kwargs: Any) -> Any:
+    lakehouse = Fake("aws-lakehouse")
+    lakehouse.binding_schema = {"type": "object"}
+    translators: dict[str, Translator] = {"dbt": Fake(), "aws-lakehouse": lakehouse}
+    result = translate(repo, translators=translators, **kwargs)
+    assert not [f for f in result.findings if f.rule_id in ("TRN005", "TRN006")], result.findings
+    return result
+
+
+def test_output_without_binding_fails_check_and_is_removed(repo: Path) -> None:
+    both(repo)
+    (repo / "master-data/bindings/dbt.dev.yaml").rename(
+        repo / "master-data/bindings/dbt.staging.yaml"
+    )
+    binding = repo / "master-data/bindings/dbt.staging.yaml"
+    binding.write_text(
+        binding.read_text("utf-8").replace("environment: dev", "environment: staging"), "utf-8"
+    )
+    checked = both(repo, check=True)
+    orphans = [f for f in checked.findings if f.rule_id == "TRN010"]
+    assert [f.location.file for f in orphans if f.location] == [OUT]
+    written = both(repo)
+    assert written.removed == [OUT] and not (repo / OUT).exists()
+    assert (repo / "master-data/generated/dbt/staging").is_dir()
+    assert not [f for f in both(repo, check=True).findings if f.rule_id == "TRN010"]
+
+
+def test_removing_the_last_binding_removes_generated(repo: Path) -> None:
+    both(repo)
+    for name in ("dbt.dev.yaml", "aws-lakehouse.dev.yaml"):
+        (repo / "master-data/bindings" / name).unlink()
+    result = both(repo)
+    assert sorted(result.removed) == [
+        "master-data/generated/aws-lakehouse/dev",
+        "master-data/generated/dbt/dev",
+    ]
+    assert not (repo / "master-data/generated").exists()
+
+
+def test_failed_swap_restores_every_directory(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    both(repo)
+    before = tree(repo / "master-data/generated")
+    for path in (repo / "master-data/generated").rglob("*.sql"):
+        path.write_text("-- changed spec would regenerate this\n", "utf-8")
+    edited = tree(repo / "master-data/generated")
+    real_replace = Path.replace
+    calls: list[str] = []
+
+    def flaky(self: Path, target: Any) -> Path:
+        calls.append(str(self))
+        if "/new/1" in str(self):  # the second staged output
+            raise PermissionError("locked")
+        return real_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", flaky)
+    with pytest.raises(PermissionError):
+        both(repo)
+    monkeypatch.setattr(Path, "replace", real_replace)
+    assert tree(repo / "master-data/generated") == edited  # nothing half-written
+    assert edited != before
+    assert not list(repo.glob(".dpspec-staging-*"))

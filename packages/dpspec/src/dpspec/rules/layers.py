@@ -74,10 +74,14 @@ def _finding(rule: str, message: str, doc: YamlDocument, at: str, fix: str) -> F
     return Finding(rule, Severity.ERROR, message, doc.location(at), fix)
 
 
-def _details(odpi: YamlDocument) -> tuple[str, dict[str, Json]]:
+def business_details(odpi: YamlDocument) -> tuple[str, dict[str, Json]]:
+    """The language and product details lint reads: ``en`` if present, else the first."""
     details = _dict(_dict(_dict(odpi.data).get("product")).get("details"))
     lang = "en" if "en" in details else (sorted(details)[0] if details else "en")
     return lang, _dict(details.get(lang))
+
+
+_details = business_details
 
 
 def _deref(odpi: YamlDocument, value: Json) -> tuple[str | None, Json]:

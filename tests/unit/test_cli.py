@@ -198,3 +198,18 @@ def test_lint_fetch_reports_branch_as_ref007(
     rules = {f["ruleId"] for f in json.loads(result.stdout)["findings"]}
     assert "REF007" in rules
     assert result.exit_code == EXIT_FINDINGS
+
+
+def test_github_annotations_use_repository_paths_from_any_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from .conftest import git
+
+    work = tmp_path / "work"
+    shutil.copytree(EXAMPLES, work / "specs")
+    (work / "specs/dpspec.yaml").write_text("version: 1\n", encoding="utf-8")
+    git("init", "-q", "-b", "main", cwd=work)
+    monkeypatch.chdir(work / "specs" / "master-data")
+    result = runner.invoke(app, ["lint", "..", "--format", "github"])
+    lines = [line for line in result.stdout.splitlines() if "file=" in line]
+    assert lines and all("file=specs/master-data/" in line for line in lines), lines

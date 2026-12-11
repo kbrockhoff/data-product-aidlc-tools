@@ -7,6 +7,7 @@ usage error.
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Annotated
@@ -51,18 +52,32 @@ def main(
     """Lint, test, and translate data product specifications."""
 
 
-def _affected(root: Path, base: str | None) -> set[str] | None:
-    """Product directories affected since ``base``, or None for all (FR-072)."""
-    if base is None:
-        return None
-    from dpspec.diff.affected import affected_products
-    from dpspec.model.resolve import load_model
+def _report_selection(base: str | None, products: set[str] | None) -> None:
+    """Say on stderr which products --affected-since selected (FR-072)."""
+    if base is not None and products is not None:
+        names = ", ".join(sorted(products)) or "none"
+        typer.echo(f"Products affected since {base}: {names}", err=True)
 
-    model, _ = load_model(root)
-    products = affected_products(root, base, model)
-    names = ", ".join(sorted(products)) or "none"
-    typer.echo(f"Products affected since {base}: {names}", err=True)
-    return products
+
+def _annotation_prefix(root: Path) -> str:
+    """``root`` relative to the git top level, so annotations name repository paths.
+
+    GitHub attaches an annotation to a pull request file only when its path is
+    relative to the repository root, wherever the command runs from. Outside a
+    git repository, paths are relative to the current directory.
+    """
+    try:
+        top = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        ).stdout.strip()
+        return root.resolve().relative_to(Path(top).resolve()).as_posix()
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return os.path.relpath(root.resolve(), Path.cwd().resolve()).replace(os.sep, "/")
 
 
 def _fail(message: str) -> typer.Exit:
@@ -119,7 +134,7 @@ def lint(
     if output is Format.JSON:
         text = to_json("lint", result.findings, result.suppressed, result.config.fail_on, failed)
     elif output is Format.GITHUB:
-        prefix = os.path.relpath(root.resolve(), Path.cwd().resolve()).replace(os.sep, "/")
+        prefix = _annotation_prefix(root)
         text = to_github(result.findings, prefix)
     else:
         text = to_text(result.findings, len(result.suppressed))
@@ -161,7 +176,7 @@ def diff(
     if output is Format.JSON:
         text = to_json("diff", result.findings, result.suppressed, result.config.fail_on, failed)
     elif output is Format.GITHUB:
-        prefix = os.path.relpath(root.resolve(), Path.cwd().resolve()).replace(os.sep, "/")
+        prefix = _annotation_prefix(root)
         text = to_github(result.findings, prefix)
     else:
         sections = [
@@ -209,27 +224,34 @@ def translate(
     if not root.is_dir():
         raise _fail(f"{root} is not a directory")
     try:
-        products = _affected(root, affected_since)
         result = run_translate(
-            root, check=check, targets=set(target) if target else None, products=products
+            root,
+            check=check,
+            targets=set(target) if target else None,
+            affected_since=affected_since,
         )
     except (TranslatorError, DiffError) as error:
         raise _fail(str(error)) from error
     except Exception as error:  # report tool failures as exit 2, never as findings
         raise _fail(f"internal error: {error}") from error
+    _report_selection(affected_since, result.products)
     failed = result.failed()
     command = "translate --check" if check else "translate"
     if output is Format.JSON:
         text = to_json(command, result.findings, result.suppressed, result.config.fail_on, failed)
     elif output is Format.GITHUB:
-        prefix = os.path.relpath(root.resolve(), Path.cwd().resolve()).replace(os.sep, "/")
+        prefix = _annotation_prefix(root)
         text = to_github(result.findings, prefix)
     else:
         text = to_text(result.findings, len(result.suppressed))
         if check:
             text = f"Checked {len(result.outputs)} output directory(ies).\n" + text
-        elif result.written:
-            text = "".join(f"wrote {d}\n" for d in result.written) + text
+        elif result.written or result.removed:
+            text = (
+                "".join(f"wrote {d}\n" for d in result.written)
+                + "".join(f"removed {d}\n" for d in result.removed)
+                + text
+            )
         elif result.outputs:
             text = "Nothing written because of errors.\n" + text
     sys.stdout.write(text)
@@ -294,11 +316,12 @@ def test_command(
     except ValueError as error:
         raise _fail(f"unknown level {level!r}; use fixture, translation, or live") from error
     try:
-        result = run_tests(root, chosen, products=_affected(root, affected_since))
+        result = run_tests(root, chosen, affected_since=affected_since)
     except (TestToolMissing, NotImplementedError, DiffError) as error:
         raise _fail(str(error)) from error
     except Exception as error:  # report tool failures as exit 2, never as findings
         raise _fail(f"internal error: {error}") from error
+    _report_selection(affected_since, result.products)
     failed = result.failed()
     if output is Format.JSON:
         text = to_json(
@@ -309,7 +332,7 @@ def test_command(
             failed,
         )
     elif output is Format.GITHUB:
-        prefix = os.path.relpath(root.resolve(), Path.cwd().resolve()).replace(os.sep, "/")
+        prefix = _annotation_prefix(root)
         text = to_github(result.findings, prefix)
     else:
         text = f"Tested {result.ran} item(s) at the {chosen.value} level.\n" + to_text(

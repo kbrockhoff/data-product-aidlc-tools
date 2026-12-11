@@ -267,3 +267,70 @@ def test_cli_unknown_ref_exits_2(specs: Path) -> None:
 def test_unparseable_contract_is_not_reported_as_removed(specs: Path) -> None:
     (specs / CONTRACT).write_text("id: [\n", encoding="utf-8")
     assert "CMP005" not in rules(specs)
+
+
+def test_contract_id_changed_in_place_is_an_error(specs: Path) -> None:
+    edit(
+        specs / CONTRACT,
+        "id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02\n",
+        "id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a99\n",
+    )
+    result = diff(specs, "base")
+    rules = [f.rule_id for f in result.findings]
+    assert "CMP006" in rules and result.failed()
+    assert "CMP020" in rules  # consumers of the old id are listed
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "fragment"),
+    [
+        (  # rename a table's physical name
+            "    name: customers\n    logicalType: object\n    physicalType: table\n",
+            "    name: customers\n    logicalType: object\n    physicalType: table\n"
+            "    physicalName: customers_v2\n",
+            "customers: physical name 'customers' -> 'customers_v2'",
+        ),
+        (  # rename a column's physical name
+            "      - name: segment\n        logicalType: string\n",
+            "      - name: segment\n        physicalName: seg\n        logicalType: string\n",
+            "customers.segment: physical name 'segment' -> 'seg'",
+        ),
+    ],
+)
+def test_physical_name_change_is_breaking(specs: Path, old: str, new: str, fragment: str) -> None:
+    edit(specs / CONTRACT, old, new)
+    findings = technical(specs)
+    assert any(rule == "CMP001" and fragment in message for rule, message in findings), findings
+
+
+def test_adding_a_type_to_an_untyped_property_is_breaking(specs: Path) -> None:
+    edit(
+        specs / CONTRACT,
+        "      - name: segment\n        logicalType: string\n",
+        "      - name: segment\n",
+    )
+    git("commit", "-q", "-am", "untyped", cwd=specs)
+    git("tag", "-f", "base", cwd=specs)
+    edit(
+        specs / CONTRACT,
+        "      - name: segment\n",
+        "      - name: segment\n        logicalType: string\n",
+    )
+    findings = technical(specs)
+    assert any(rule == "CMP001" and "logical type None -> 'string'" in m for rule, m in findings)
+
+
+def test_published_status_uses_the_language_lint_reads(specs: Path) -> None:
+    # Add a German detail block that sorts before "en" and says "development".
+    odpi = specs / "master-data/product.odpi.yaml"
+    text = odpi.read_text(encoding="utf-8")
+    assert "  details:\n    en:\n" in text
+    edit(odpi, "  details:\n    en:\n", "  details:\n    de:\n      status: development\n    en:\n")
+    git("commit", "-q", "-am", "de", cwd=specs)
+    git("tag", "-f", "base", cwd=specs)
+    edit(
+        specs / CONTRACT,
+        "    value: 99.9\n    unit: percent\n",
+        "    value: 99.5\n    unit: percent\n",
+    )
+    assert "CMP001" in rules(specs)  # still published: lint reads "en", which is production

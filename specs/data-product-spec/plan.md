@@ -185,8 +185,17 @@ repositories were not checked (FR-043).
 - Type changes are breaking except `integer` to `number`, removing a type
   option, and growing `physicalType` parameters such as `varchar(n)` or
   `decimal(p, s)`. Adding an enum to a property that had none is breaking.
-- A deleted contract file is `CMP005`, a warning. A contract file that still
-  exists but no longer loads is left to lint.
+- A deleted contract file is `CMP005`, a warning. A contract file that keeps
+  its path but changes its `id` is `CMP006`, an error: consumers name
+  contracts by id. A contract file that still exists but no longer loads is
+  left to lint.
+- Changing a schema object's or property's effective physical name
+  (`physicalName`, or `name` when there is none) is breaking, as is adding a
+  `logicalType` to an untyped property.
+- Whether a product is published is read from the same language of the
+  business document that lint reads: `en`, or else the first.
+- Consumers are listed from the dependencies of both models, so a consumer
+  of a removed or renamed contract is still listed.
 - Rules: `CMP001` breaking without a major increment (error), `CMP002`
   accepted, `CMP003` compatible, `CMP004` SLA direction unknown, `CMP005`
   removed, `CMP010` business change, `CMP020` affected consumer, `CMP021`
@@ -261,14 +270,19 @@ class TranslationResult:
   to the files the core writes `dpspec-coverage.json` with every coverage
   entry, including `translated` ones.
 - Any error finding means nothing is written for any product. Otherwise all
-  outputs are staged in a temporary directory under the root and each output
-  directory is replaced.
+  outputs are staged in a temporary directory under the root, and each output
+  directory is moved aside and replaced. If any move fails, every directory is
+  restored, so a run writes everything or nothing.
+- An output directory that no binding produces any more, for example after a
+  binding was renamed or deleted, is `TRN010` in `--check` and is removed by
+  `translate`.
 - Rules: `TRN001` unsupported access, classification, or retention feature
   (error that configuration can neither downgrade nor suppress), `TRN002`
   other unsupported feature, `TRN003` approximated, `TRN004` out-of-date file
   in `--check`, `TRN005` invalid binding settings, `TRN006` no allowed
   translator for the target, `TRN007` invalid output path, `TRN008`
-  translator failed, `TRN009` product has lint errors.
+  translator failed, `TRN009` product has lint errors, `TRN010` output
+  directory without a binding.
 
 ### AWS lakehouse translator
 
@@ -478,7 +492,10 @@ Each phase ends with something usable and its own pull request.
   and `translate --check` with `--format github`. Later steps run only when
   lint passes. Product selection for FR-072 is the CLI's `--affected-since`
   option on `test` and `translate`, so the workflow holds no logic of its
-  own. `ci.yml` calls it on `examples/` with `source-ref`, which installs
+  own. A product is affected when a file under its directory changes, when a
+  file its components point to elsewhere changes (`code.path`, policy paths),
+  or when it consumes an affected product; a `dpspec.yaml` change affects all.
+  `ci.yml` calls it on `examples/` with `source-ref`, which installs
   dpspec from the commit under test instead of a release. SC-007, adoption by
   a separate repository using only the documentation, is checked after the
   first release.

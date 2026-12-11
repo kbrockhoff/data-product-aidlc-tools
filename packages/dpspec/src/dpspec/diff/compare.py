@@ -25,7 +25,7 @@ from typing import Any, cast
 from dpspec.findings import Finding, Location, Severity, sort_findings
 from dpspec.model.resolve import Contract, Model
 from dpspec.model.yamldoc import YamlDocument, escape, pointer
-from dpspec.rules.layers import mappings
+from dpspec.rules.layers import business_details, mappings
 
 Json = Any
 
@@ -52,6 +52,7 @@ SECTION_OF = {
     "CMP003": Section.TECHNICAL,
     "CMP004": Section.TECHNICAL,
     "CMP005": Section.TECHNICAL,
+    "CMP006": Section.TECHNICAL,
     "CMP010": Section.BUSINESS,
     "CMP020": Section.CONSUMERS,
     "CMP021": Section.CONSUMERS,
@@ -160,12 +161,24 @@ def _enum_values(prop: dict[str, Json]) -> set[str] | None:
     return {repr(_dict(v).get("value", v)) for v in _list(prop.get("enum"))}
 
 
+def _renamed(label: str, at: str, before: dict[str, Json], after: dict[str, Json]) -> list[Change]:
+    """A changed effective physical name renames what consumers query (FR-040)."""
+    old_name = before.get("physicalName") or before.get("name")
+    new_name = after.get("physicalName") or after.get("name")
+    if old_name == new_name:
+        return []
+    return [
+        Change(True, f"{label}: physical name {old_name!r} -> {new_name!r}", at + "/physicalName")
+    ]
+
+
 def _property_changes(
     name: str, at: str, before: dict[str, Json], after: dict[str, Json]
 ) -> list[Change]:
-    changes: list[Change] = []
+    changes: list[Change] = _renamed(name, at, before, after)
     old_type, new_type = before.get("logicalType"), after.get("logicalType")
-    if old_type != new_type and old_type is not None:
+    if old_type != new_type:
+        # Removing a type widens; adding one to an untyped property narrows it.
         widening = (old_type, new_type) in TYPE_WIDENINGS or new_type is None
         changes.append(
             Change(
@@ -249,9 +262,12 @@ def _schema_changes(before: Json, after: Json) -> list[Change]:
         else:
             at, after_object = new[name]
             before_object = old[name][1]
+            renamed = _renamed(name, at, before_object, after_object)
+            changes += renamed
+            judged: set[str] = {"properties", "physicalName"} if renamed else {"properties"}
             others = sorted(
                 k
-                for k in (set(before_object) | set(after_object)) - {"properties"}
+                for k in (set(before_object) | set(after_object)) - judged
                 if before_object.get(k) != after_object.get(k)
             )
             if others:
@@ -348,12 +364,9 @@ def _odpi_status(model: Model, directory: str) -> str | None:
     product = model.product(directory)
     if product is None or product.files.odpi is None:
         return None
-    details = _dict(_dict(_dict(product.files.odpi.data).get("product")).get("details"))
-    for lang in sorted(details):
-        status = _dict(details[lang]).get("status")
-        if isinstance(status, str):
-            return status
-    return None
+    _, details = business_details(product.files.odpi)  # the same language lint reads
+    status = details.get("status")
+    return status if isinstance(status, str) else None
 
 
 def published_contracts(model: Model) -> set[str]:
@@ -444,11 +457,30 @@ def compare_contracts(base: Model, head: Model) -> tuple[list[Finding], set[str]
     changed: set[str] = set()
     old, new = _owned(base), _owned(head)
     published = published_contracts(base) | published_contracts(head)
+    by_path = {c.document.path: c for c in new.values()}
     for contract_id in sorted(set(old) | set(new)):
         if contract_id not in new:
             before = old[contract_id]
+            renamed = by_path.get(before.document.path)
+            if renamed is not None:
+                # Same file, new id: every consumer that names the old id breaks.
+                changed.add(contract_id)
+                findings.append(
+                    _finding(
+                        "CMP006",
+                        Severity.ERROR,
+                        f"contract {before.name or contract_id} changed its id from"
+                        f" {contract_id} to {renamed.id}; consumers that name the old id"
+                        " lose their input",
+                        renamed.document,
+                        "/id",
+                        "Keep the id. To replace a contract, add a new one and deprecate the"
+                        " old one until consumers move.",
+                    )
+                )
+                continue
             if (head.root / before.document.path).exists():
-                continue  # still there but not loadable or its id changed; lint reports why
+                continue  # the file is there but does not load; lint reports why
             changed.add(contract_id)
             findings.append(
                 _finding(
@@ -514,11 +546,16 @@ def compare_business(base: Model, head: Model) -> list[Finding]:
     return findings
 
 
-def consumers(head: Model, changed: set[str]) -> list[Finding]:
-    """Products in this repository whose input ports use a changed contract (FR-043)."""
+def consumers(head: Model, changed: set[str], base: Model | None = None) -> list[Finding]:
+    """Products in this repository whose input ports use a changed contract (FR-043).
+
+    Dependencies come from both models: a consumer of a contract that was
+    removed or renamed no longer resolves in the head model.
+    """
     findings: list[Finding] = []
-    contracts = head.contracts
-    for dependency in sorted(head.dependencies, key=lambda d: (d.contract_id, d.consumer, d.port)):
+    contracts = {**(base.contracts if base else {}), **head.contracts}
+    dependencies = set(head.dependencies) | set(base.dependencies if base else [])
+    for dependency in sorted(dependencies, key=lambda d: (d.contract_id, d.consumer, d.port)):
         if dependency.contract_id not in changed or dependency.producer == dependency.consumer:
             continue
         product = head.product(dependency.consumer)
@@ -560,7 +597,7 @@ def consumers(head: Model, changed: set[str]) -> list[Finding]:
 def compare(base: Model, head: Model) -> list[Finding]:
     contract_findings, changed = compare_contracts(base, head)
     return sort_findings(
-        contract_findings + compare_business(base, head) + consumers(head, changed)
+        contract_findings + compare_business(base, head) + consumers(head, changed, base)
     )
 
 

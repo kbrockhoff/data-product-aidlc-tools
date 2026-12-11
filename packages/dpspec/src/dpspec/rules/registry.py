@@ -173,6 +173,9 @@ register(
          " in mappings.yaml contractSla, so diff cannot tell whether it weakens."),
     Rule("CMP005", W, "Contract removed",
          "A contract was deleted. Consumers lose their input; deprecate or retire it first."),
+    Rule("CMP006", E, "Contract id changed",
+         "A contract file keeps its path but declares a new id. Consumers name contracts by"
+         " id, so they lose their input; no version increment makes this compatible."),
     Rule("CMP010", INFO, "Business change",
          "Pricing, license, or the offered SLA changed in the business document (FR-042)."),
     Rule("CMP020", INFO, "Affected consumer",
@@ -199,6 +202,9 @@ register(
     Rule("TRN008", E, "Translator failed", "The translator raised an error."),
     Rule("TRN009", E, "Product not translated because of lint errors",
          "Translators take a validated model (FR-060); fix the lint errors first."),
+    Rule("TRN010", E, "Generated directory without a binding",
+         "translate --check found a generated/<target>/<environment> directory that no binding"
+         " produces, for example after a binding was renamed or deleted. translate removes it."),
     Rule("TST001", E, "Quality rule failed",
          "A contract quality rule failed on the test data (spec FR-051, FR-053)."),
     Rule("TST002", E, "Schema check failed",

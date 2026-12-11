@@ -308,7 +308,9 @@ class _Run:
     def _table(
         self, obj: SchemaObject, zone: str, storage: Component, access: Access | None
     ) -> Table | None:
-        table = Table(ident(obj.name), obj.name, zone)
+        physical = obj.data.get("physicalName")
+        name = physical if isinstance(physical, str) and physical else obj.name
+        table = Table(ident(name), name, zone)
         for at, prop in obj.properties():
             name = prop.get("name")
             if not isinstance(name, str):
@@ -393,6 +395,7 @@ class _Run:
         access = self._access()
         tables: list[Table] = []
         seen: set[str] = set()
+        sources: dict[tuple[str, str], tuple[str, str]] = {}  # (zone, table) -> (contract, object)
         for storage in components(self.product, "storage"):
             spec = storage.spec
             if spec.get("tableFormat", "iceberg") != "iceberg":
@@ -421,6 +424,20 @@ class _Run:
                         continue
                     if obj.data.get("physicalType") not in TABLE_TYPES:
                         continue
+                    physical = obj.data.get("physicalName")
+                    name = physical if isinstance(physical, str) and physical else obj.name
+                    source = (contract.id, obj.name)
+                    previous = sources.get((zone, name))
+                    if previous == source:
+                        continue  # the same object reached through a port and its contract
+                    if previous is not None:
+                        raise ValueError(
+                            f"two tables named {name!r} in zone {zone!r}: object"
+                            f" {previous[1]!r} of contract {previous[0]} and object"
+                            f" {obj.name!r} of contract {contract.id}; S3 Tables names are"
+                            " unique in a namespace, so set a distinct physicalName"
+                        )
+                    sources[(zone, name)] = source
                     table = self._table(obj, zone, storage, access.get(contract.id))
                     if table is None:
                         continue
@@ -643,8 +660,10 @@ def _tags_hcl(table: Table, domain: str | None) -> str:
 
 
 def _outputs_hcl(tables: list[Table]) -> str:
-    lines = ['output "table_arns" {', '  description = "Table name -> ARN."', "  value = {"]
-    lines += [f"    {hcl(t.name)} = aws_s3tables_table.{t.resource}.arn" for t in tables]
+    lines = ['output "table_arns" {', '  description = "<zone>/<table> -> ARN."', "  value = {"]
+    lines += [
+        f"    {hcl(t.zone + '/' + t.name)} = aws_s3tables_table.{t.resource}.arn" for t in tables
+    ]
     lines += ["  }", "}", ""]
     return "\n".join(lines)
 

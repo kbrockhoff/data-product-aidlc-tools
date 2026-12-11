@@ -16,6 +16,7 @@ from .conftest import EXAMPLES
 OUT = "master-data/generated/aws-lakehouse/dev"
 BINDING = "master-data/bindings/aws-lakehouse.dev.yaml"
 STORAGE = "master-data/components/customer-storage.component.yaml"
+CONTRACT = "master-data/contracts/customer-360.odcs.yaml"
 
 
 @pytest.fixture
@@ -157,3 +158,41 @@ def test_invalid_settings(repo: Path) -> None:
 )
 def test_iceberg_type(prop: dict[str, Any], expected: str | None) -> None:
     assert iceberg_type(prop) == expected
+
+
+def test_tables_with_the_same_name_fail_with_a_clear_message(repo: Path) -> None:
+    edit(
+        repo / CONTRACT,
+        "  - name: customer_source_ids\n",
+        "  - name: customer_source_ids\n    physicalName: customers\n",
+    )
+    result = run(repo)
+    failures = [f for f in result.findings if f.rule_id == "TRN008"]
+    assert failures and "two tables named 'customers'" in failures[0].message
+    assert result.written == [] and not (repo / "master-data/generated").exists()
+
+
+def test_same_object_through_port_and_contract_is_one_table(repo: Path) -> None:
+    edit(
+        repo / STORAGE,
+        "appliesTo:\n",
+        "appliesTo:\n  - port: customer-tables\n",
+    )
+    result = run(repo)
+    assert "TRN008" not in rules(result)
+    tables = (repo / OUT / "tables.tf").read_text("utf-8")
+    assert tables.count('resource "aws_s3tables_table" "customers"') == 1
+    assert '"customers_"' not in tables
+
+
+def test_physical_name_names_the_table_and_outputs_are_keyed_by_zone(repo: Path) -> None:
+    edit(
+        repo / CONTRACT,
+        "  - name: customer_consents\n",
+        "  - name: customer_consents\n    physicalName: consents\n",
+    )
+    run(repo)
+    tables = (repo / OUT / "tables.tf").read_text("utf-8")
+    assert 'name             = "consents"' in tables
+    outputs = (repo / OUT / "outputs.tf").read_text("utf-8")
+    assert '"consumption/consents" = aws_s3tables_table.consents.arn' in outputs

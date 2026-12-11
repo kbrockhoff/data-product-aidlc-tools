@@ -4,10 +4,10 @@
 # Translator: aws-lakehouse 0.1.0
 
 output "table_arns" {
-  description = "Table name -> ARN."
+  description = "<zone>/<table> -> ARN."
   value = {
-    "customers" = aws_s3tables_table.customers.arn
-    "customer_source_ids" = aws_s3tables_table.customer_source_ids.arn
-    "customer_consents" = aws_s3tables_table.customer_consents.arn
+    "consumption/customers" = aws_s3tables_table.customers.arn
+    "consumption/customer_source_ids" = aws_s3tables_table.customer_source_ids.arn
+    "consumption/customer_consents" = aws_s3tables_table.customer_consents.arn
   }
 }
