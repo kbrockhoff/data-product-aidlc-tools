@@ -493,8 +493,13 @@ Each phase ends with something usable and its own pull request.
   workspace, and attaches the package's wheel, sdist, and `SHA256SUMS` with
   build provenance attestations. The secret `RELEASE_PLEASE_TOKEN` is
   required, so the release pull request and its `uv.lock` commit trigger CI;
-  the workflow fails early without it. Nothing is published to PyPI; `docs/adopting.md` installs all
-  dpspec packages by URL in one command, so none resolves from an index.
+  the workflow fails early without it.
+- PyPI (added 2026-12-11, after the repository was made public): the `pypi`
+  job downloads the files attached to each new GitHub Release, checks them
+  against `SHA256SUMS`, and uploads them with trusted publishing from the
+  `pypi` environment, `dpspec` first because the translators require it.
+  PyPI records PEP 740 attestations. Each package has its own README and a
+  copy of `LICENSE`, and a unit test keeps the copies identical.
 - `tools/gen_docs.py` generates `docs/reference/` (CLI, rules, extensions,
   translators), and a unit test fails when the pages are stale.
 - `tools/perf_lint.py` lints 100+ copies of the examples with rewritten ids;

@@ -42,23 +42,26 @@ bindings hold references to them under `secretRefs` (`env:`, `aws-ssm:`,
 
 ## Install a pinned release
 
-Releases are GitHub Releases of this repository, one tag per package:
-`dpspec-v<version>`, `dpspec-aws-lakehouse-v<version>`, and
-`dpspec-dbt-v<version>`. They are not on PyPI. Install every dpspec package
-by URL in one command, so no dpspec package can be resolved from an index:
+Each package is released on its own, to
+[PyPI](https://pypi.org/project/dpspec/) and as a GitHub Release of this
+repository tagged `dpspec-v<version>`, `dpspec-aws-lakehouse-v<version>`, or
+`dpspec-dbt-v<version>`. Both carry the same files. Install exact versions
+from PyPI:
 
 ```bash
-REPO=https://github.com/kbrockhoff/data-product-aidlc-tools/releases/download
-uv tool install \
-  "dpspec[test] @ $REPO/dpspec-v0.1.0/dpspec-0.1.0-py3-none-any.whl" \
-  --with "dpspec-aws-lakehouse @ $REPO/dpspec-aws-lakehouse-v0.1.0/dpspec_aws_lakehouse-0.1.0-py3-none-any.whl" \
-  --with "dpspec-dbt @ $REPO/dpspec-dbt-v0.1.0/dpspec_dbt-0.1.0-py3-none-any.whl"
+uv tool install "dpspec[test]==0.1.0" \
+  --with "dpspec-aws-lakehouse==0.1.0" \
+  --with "dpspec-dbt==0.1.0"
 dpspec --version
 ```
 
 The `test` extra adds datacontract-cli for fixture tests; leave it out when
-you do not run them. Each release has a `SHA256SUMS` file and a build
-provenance attestation. Verify a downloaded wheel with:
+you do not run them. Leave out the translators you do not use.
+
+Every file is published from this repository's release workflow with build
+provenance: PyPI shows it for each file (PEP 740 attestations from trusted
+publishing), and each GitHub Release has a `SHA256SUMS` file and GitHub
+artifact attestations. To check a wheel downloaded from a GitHub Release:
 
 ```bash
 gh attestation verify dpspec-0.1.0-py3-none-any.whl --repo kbrockhoff/data-product-aidlc-tools
@@ -96,8 +99,9 @@ jobs:
       dbt-version: 0.1.0
 ```
 
-The workflow downloads the release wheels, checks them against the release's
-`SHA256SUMS` and build provenance attestations, installs them, and runs:
+The workflow downloads the wheels from the GitHub Releases, checks them
+against the release's `SHA256SUMS` and build provenance attestations,
+installs them, and runs:
 
 1. `dpspec lint`. The other checks run only when lint passes.
 2. `dpspec diff` against the pull request's base branch.

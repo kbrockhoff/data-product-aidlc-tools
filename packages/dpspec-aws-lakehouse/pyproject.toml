@@ -3,8 +3,31 @@ name = "dpspec-aws-lakehouse"
 version = "0.1.0"
 description = "dpspec translator: Iceberg tables and Lake Formation tags for terraform-aws-lakehouse"
 requires-python = ">=3.12"
+readme = "README.md"
 license = "Apache-2.0"
+license-files = ["LICENSE"]
+keywords = ["dpspec", "data product", "AWS", "S3 Tables", "Iceberg", "Lake Formation", "Terraform"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Database",
+  "Topic :: Software Development :: Quality Assurance",
+  "Typing :: Typed",
+]
 dependencies = ["dpspec>=0.1,<0.2"]
+
+[project.urls]
+Homepage = "https://github.com/kbrockhoff/data-product-aidlc-tools"
+Documentation = "https://github.com/kbrockhoff/data-product-aidlc-tools/blob/main/docs/adopting.md"
+Changelog = "https://github.com/kbrockhoff/data-product-aidlc-tools/blob/main/packages/dpspec-aws-lakehouse/CHANGELOG.md"
+Issues = "https://github.com/kbrockhoff/data-product-aidlc-tools/issues"
 
 [project.entry-points."dpspec.translators"]
 aws-lakehouse = "dpspec_aws_lakehouse:AwsLakehouseTranslator"

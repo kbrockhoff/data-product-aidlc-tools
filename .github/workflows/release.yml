@@ -6,7 +6,9 @@ name: Release
 # dpspec-v0.2.0 or dpspec-dbt-v0.1.3, and creates its GitHub Release with
 # notes from the package's CHANGELOG.md. This workflow then runs CI, builds
 # and smoke-tests the wheels, attests them, and attaches the wheel, sdist, and
-# SHA256SUMS to each release (spec FR-061, FR-074). Nothing goes to PyPI.
+# SHA256SUMS to each release (spec FR-061, FR-074). Finally it uploads the
+# same files to PyPI with trusted publishing (OIDC, no stored token) from the
+# `pypi` environment, dpspec before the translators that depend on it.
 #
 # The RELEASE_PLEASE_TOKEN secret is required: a fine-grained personal access
 # token or GitHub App token for this repository with contents, pull requests,
@@ -201,3 +203,59 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ matrix.release.tag }}
         run: gh release upload "$TAG" dist/* --clobber
+
+  pypi:
+    name: Publish to PyPI
+    needs: [release-please, publish]
+    if: needs.release-please.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Must match the trusted publisher configured for each project on PyPI:
+    # repository kbrockhoff/data-product-aidlc-tools, workflow release.yml,
+    # environment pypi.
+    environment:
+      name: pypi
+      url: https://pypi.org/project/dpspec/
+    permissions:
+      contents: read # download the release files
+      id-token: write # trusted publishing and PEP 740 attestations
+    steps:
+      - name: Download the attested release files
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RELEASES: ${{ needs.release-please.outputs.releases }}
+        run: |
+          # dpspec goes first: the translators require it from the index.
+          mkdir -p dist/core dist/translators
+          jq -c '.[]' <<< "$RELEASES" | while read -r release; do
+            package=$(jq -r .package <<< "$release")
+            tag=$(jq -r .tag <<< "$release")
+            target=dist/translators
+            if [[ "$package" == dpspec ]]; then target=dist/core; fi
+            work="$RUNNER_TEMP/$package"
+            gh release download "$tag" --repo "$REPOSITORY" --dir "$work" \
+              --pattern '*.whl' --pattern '*.tar.gz' --pattern SHA256SUMS
+            (cd "$work" && sha256sum --check --strict SHA256SUMS)
+            mv "$work"/*.whl "$work"/*.tar.gz "$target"/
+          done
+          find dist -type f | sort
+          {
+            [[ -n "$(ls -A dist/core)" ]] && echo "core=true" || echo "core=false"
+            [[ -n "$(ls -A dist/translators)" ]] && echo "translators=true" || echo "translators=false"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload dpspec
+        if: steps.files.outputs.core == 'true'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/core/
+          skip-existing: true # a re-run after a partial upload succeeds
+
+      - name: Upload translators
+        if: steps.files.outputs.translators == 'true'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/translators/
+          skip-existing: true

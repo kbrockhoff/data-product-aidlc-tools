@@ -120,7 +120,8 @@ refreshes `uv.lock` on that pull request.
 Merging the release pull request tags each package as `<package>-v<version>`
 and creates its GitHub Release. `release.yml` then runs CI and the
 performance job, builds and smoke-tests the wheels, attests them, and
-attaches them with `SHA256SUMS` to the release. Do not create release tags or
+attaches them with `SHA256SUMS` to the release, and finally uploads the same
+files to PyPI with trusted publishing from the `pypi` environment. Do not create release tags or
 edit versions by hand; configuration is in `release-please-config.json` and
 `.release-please-manifest.json`.
 
