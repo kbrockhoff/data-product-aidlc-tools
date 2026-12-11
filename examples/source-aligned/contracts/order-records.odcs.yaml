@@ -1,0 +1,284 @@
+# Servers are added from the platform binding.
+apiVersion: v3.2.0
+kind: DataContract
+id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a01
+name: Order Records
+version: 2.1.0
+status: active
+domain: Order Management
+tenant: Example Outdoor Co.
+
+tags:
+  - orders
+
+description:
+  purpose: >-
+    Defines the tables and change events that carry orders out of the order management
+    system.
+  usage: >-
+    Read orders and order_lines for the current state. Use order_changes, or the
+    change feed, to rebuild history or process changes as they happen.
+  limitations: >-
+    Values are copied from the source without correction. customer_number is a billing
+    account number and does not identify a unique person.
+
+schema:
+  - id: orders_obj
+    name: orders
+    logicalType: object
+    physicalType: table
+    description: The latest state of each order
+    dataGranularityDescription: One row per order
+    properties:
+      - id: order_id_prop
+        name: order_id
+        logicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        unique: true
+        classification: internal
+        description: Order number assigned by the order management system
+      - name: customer_number
+        logicalType: string
+        required: true
+        classification: confidential
+        description: >-
+          Billing account number on the order. Resolve it to a customer through
+          customer_source_ids in Customer 360, where source_system is billing.
+        tags:
+          - personal-data
+      - name: order_status
+        logicalType: string
+        required: true
+        classification: internal
+        description: Status of the whole order
+        enum:
+          - value: placed
+            description: Received but not yet confirmed
+          - value: confirmed
+            description: Accepted for fulfilment
+          - value: shipped
+            description: All lines have left the warehouse or store
+          - value: cancelled
+            description: Cancelled before shipping
+          - value: returned
+            description: All lines were returned
+        quality:
+          - id: order_status_valid
+            type: library
+            dimension: conformity
+            description: At least 99% of statuses are documented values
+            metric: invalidValues
+            arguments:
+              validValues:
+                - placed
+                - confirmed
+                - shipped
+                - cancelled
+                - returned
+            mustBeLessOrEqualTo: 1
+            unit: percent
+      - name: sales_channel
+        logicalType: string
+        required: true
+        classification: internal
+        description: Where the order was placed
+        enum:
+          - value: online
+          - value: store
+          - value: distributor
+      - name: currency
+        logicalType: string
+        logicalTypeOptions:
+          pattern: ^[A-Z]{3}$
+        required: true
+        classification: internal
+        description: ISO 4217 code for all amounts on the order
+        examples:
+          - USD
+        quality:
+          - id: currency_valid
+            type: library
+            dimension: conformity
+            description: At least 99% of currency codes have the correct format
+            metric: invalidValues
+            arguments:
+              pattern: ^[A-Z]{3}$
+            mustBeLessOrEqualTo: 1
+            unit: percent
+      - name: order_total
+        logicalType: number
+        required: true
+        classification: internal
+        description: >-
+          Total charged, including tax and shipping, in the order currency
+      - name: delivery_country
+        logicalType: string
+        logicalTypeOptions:
+          pattern: ^[A-Z]{2}$
+        classification: internal
+        description: ISO 3166-1 alpha-2 code of the delivery country
+        examples:
+          - US
+      - name: ordered_at
+        logicalType: timestamp
+        required: true
+        classification: internal
+        description: When the customer placed the order, in UTC
+      - name: source_updated_at
+        logicalType: timestamp
+        required: true
+        classification: internal
+        description: When the source system last changed the order, in UTC
+    quality:
+      - id: orders_match_source
+        type: text
+        dimension: coverage
+        description: >-
+          Every order in the order management system is present. Order IDs are compared
+          with the source each day.
+        method: reconciliation
+  - name: order_lines
+    logicalType: object
+    physicalType: table
+    description: The latest state of each order line
+    dataGranularityDescription: One row per product line in an order
+    properties:
+      - name: order_id
+        logicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        classification: internal
+        description: Order that the line belongs to
+        relationships:
+          - to: orders.order_id
+      - name: line_number
+        logicalType: integer
+        logicalTypeOptions:
+          minimum: 1
+        primaryKey: true
+        primaryKeyPosition: 2
+        required: true
+        classification: internal
+        description: Position of the line in the order, starting at 1
+      - name: product_id
+        logicalType: string
+        required: true
+        classification: internal
+        description: Product identifier used across the company
+        examples:
+          - EOC-10427
+      - name: quantity
+        logicalType: integer
+        logicalTypeOptions:
+          minimum: 1
+        required: true
+        classification: internal
+        description: Units ordered
+      - name: unit_price
+        logicalType: number
+        required: true
+        classification: internal
+        description: >-
+          List price for one unit, before discount and tax, in the order currency
+      - name: discount_amount
+        logicalType: number
+        logicalTypeOptions:
+          minimum: 0
+        required: true
+        classification: internal
+        description: Total discount on the line, in the order currency
+      - name: fulfilment_channel
+        logicalType: string
+        classification: internal
+        description: >-
+          How the line is delivered. Empty for orders placed before version 2.1.0.
+        enum:
+          - value: warehouse
+          - value: store_pickup
+          - value: supplier_direct
+  - name: order_changes
+    logicalType: object
+    physicalType: table
+    description: >-
+      History of order changes. The change feed delivers the same records as events.
+    dataGranularityDescription: One row per order created, changed, or cancelled
+    properties:
+      - name: change_id
+        logicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        unique: true
+        classification: internal
+        description: Unique ID of the change. Use it to discard repeated events.
+      - name: order_id
+        logicalType: string
+        required: true
+        classification: internal
+        description: Order that changed
+        relationships:
+          - to: orders.order_id
+      - name: change_type
+        logicalType: string
+        required: true
+        classification: internal
+        description: What happened to the order
+        enum:
+          - value: created
+          - value: changed
+          - value: cancelled
+      - name: changed_at
+        logicalType: timestamp
+        required: true
+        classification: internal
+        description: When the source system made the change, in UTC
+      - name: published_at
+        logicalType: timestamp
+        required: true
+        classification: internal
+        description: When the change became available in this product, in UTC
+      - name: order_record
+        logicalType: object
+        required: true
+        classification: confidential
+        description: >-
+          The order after the change, with the fields of orders and an array named
+          lines with the fields of order_lines
+        tags:
+          - personal-data
+    quality:
+      - id: changes_on_time
+        type: sql
+        dimension: timeliness
+        description: At least 99% of changes are available within one minute
+        query: |
+          SELECT 100.0 * SUM(CASE WHEN published_at <= changed_at + INTERVAL '1' MINUTE
+                                  THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0)
+          FROM {object}
+        mustBeGreaterOrEqualTo: 99
+        unit: percent
+
+slaProperties:
+  - property: frequency
+    value: 1
+    unit: minute
+  - property: availability
+    value: 99.5
+    unit: percent
+  - property: timeToNotify
+    value: 1
+    unit: hour
+    description: Time to tell consumers about a confirmed problem
+  - property: retention
+    value: 7
+    unit: year
+    element: order_changes.changed_at
+
+roles:
+  - role: order-records-reader
+    access: read
+    description: Data teams that build data products from orders
+    firstLevelApprovers: Order Data Product Owner

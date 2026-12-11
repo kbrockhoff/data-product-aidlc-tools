@@ -1,0 +1,226 @@
+# Master data product: one trusted record for a shared business entity.
+# Endpoints and authentication are added from the platform binding on publish.
+schema: https://opendataproducts.org/v4.2/schema/odps.yaml
+version: "4.2"
+product:
+  details:
+    en:
+      name: Customer 360
+      productID: customer-360
+      visibility: organisation
+      status: production
+      type: derived data
+      productVersion: 3.0.0
+      versionNotes: >-
+        Breaking change. Consent is now recorded per purpose instead of as a
+        single flag.
+      created: "2024-09-02"
+      updated: "2026-10-05"
+      portfolioPriority: critical
+      governanceProfile: automated
+      valueProposition: >-
+        One trusted customer record for every team and system, so duplicates are
+        fixed once instead of in every consuming system.
+      description: >-
+        Matches and merges the same person across the CRM, billing, support, and
+        loyalty systems into one governed record. Includes a persistent customer
+        ID, the source IDs merged into it, contact details, account status, and
+        consent by purpose. This product owns the organization's definition of a
+        customer: a person or business with at least one order or active
+        account. Prospects are excluded.
+      productSeries: Core Business Entities
+      categories:
+        - master data
+      tags:
+        - customer
+        - golden-record
+        - personal-data
+      useCases:
+        - useCase:
+            useCaseTitle: Recognize a customer in any channel
+            useCaseDescription: >-
+              Sales and service applications look up the same record, whichever
+              system the customer first appeared in.
+        - useCase:
+            useCaseTitle: Count customers consistently
+            useCaseDescription: >-
+              Analytical, machine learning, and AI-ready products join on the
+              persistent customer ID instead of defining a customer themselves.
+        - useCase:
+            useCaseTitle: Respect consent everywhere
+            useCaseDescription: >-
+              Marketing systems check consent by purpose before contacting a
+              customer.
+      recommendedDataProducts:
+        - https://example.com/data-products/order-records/product.odpi.yaml
+
+  productStrategy:
+    status: Active
+    startDate: "2026-01-01"
+    endDate: "2027-06-30"
+    objectives:
+      - en: Give every team and system the same answer to "who is this customer?"
+    contributesToKPI:
+      id: KPI-CX-001
+      name: Customer satisfaction score
+      unit: percent
+      target: 88
+      direction: at_least
+      timeframe: 2027-Q2
+      frequency: quarterly
+      owner: Chief Customer Officer
+    productKPIs:
+      - id: KPI-CX-001-A
+        name: Duplicate customer rate
+        unit: percent
+        target: 1
+        direction: at_most
+        frequency: weekly
+        calculation: >-
+          Confirmed duplicate records in a reviewed sample / records in the
+          sample * 100
+      - id: KPI-CX-001-B
+        name: Customer systems using the persistent ID
+        unit: percent
+        target: 95
+        direction: at_least
+        frequency: quarterly
+        calculation: >-
+          Systems storing the persistent customer ID / all systems storing
+          customer data * 100
+
+  contract:
+    default:
+      id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02
+      type: ODCS
+      contractVersion: 3.2.0
+      contractURL: https://example.com/contracts/customer-360
+    restricted:
+      id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a03
+      type: ODCS
+      contractVersion: 3.2.0
+      contractURL: https://example.com/contracts/customer-360-restricted
+
+  dataAccess:
+    default:
+      name:
+        en: Customer tables
+      description:
+        en: >-
+          Customer ID, source ID mapping, segment, status, and consent. Contains
+          no direct contact details.
+      outputPortType: SQL
+      documentationURL: https://example.com/docs/customer-360/tables
+      contract:
+        $ref: '#/product/contract/default'
+    lookupAPI:
+      name:
+        en: Customer lookup API
+      description:
+        en: >-
+          Full record including contact details, for approved applications with
+          a registered purpose
+      outputPortType: API
+      format: JSON
+      specification: OAS
+      documentationURL: https://example.com/docs/customer-360/api
+      contract:
+        $ref: '#/product/contract/restricted'
+
+  dataQuality:
+    declarative:
+      default:
+        displaytitle:
+          en: Golden record quality
+        description:
+          en: Measured on merged records, after matching and survivorship rules
+        dimensions:
+          - dimension: uniqueness
+            displaytitle:
+              en: One record per customer
+            objective: 99
+            unit: percentage
+            weight: 40
+          - dimension: accuracy
+            displaytitle:
+              en: Correct merges
+            description:
+              en: Merged records confirmed by a data steward in a weekly sample
+            objective: 99
+            unit: percentage
+            weight: 30
+          - dimension: completeness
+            displaytitle:
+              en: Required attributes populated
+            objective: 97
+            unit: percentage
+            weight: 20
+          - dimension: validity
+            displaytitle:
+              en: Valid contact details
+            objective: 95
+            unit: percentage
+            weight: 10
+
+  SLA:
+    declarative:
+      default:
+        name:
+          en: Business critical
+        description:
+          en: Applies to both access methods; response time applies to the API only
+        dimensions:
+          - dimension: uptime
+            objective: "99.9"
+            unit: percent
+            weight: 40
+          - dimension: updateFrequency
+            description: Time for a source change to reach the merged record
+            objective: 15
+            unit: minutes
+            weight: 30
+          - dimension: responseTime
+            description: 95th percentile for a lookup by customer ID
+            objective: 200
+            unit: milliseconds
+            weight: 20
+          - dimension: timeToRepair
+            objective: 4
+            unit: hours
+            weight: 10
+        support:
+          email: customer-data@example.com
+          emailServiceHours: Mon-Fri 07:00-19:00 UTC
+          documentationURL: https://example.com/docs/customer-360/support
+
+  license:
+    en:
+      scope:
+        definition: >-
+          Internal use by teams and systems with an approved business purpose.
+        restrictions: >-
+          Do not contact customers without consent for that purpose, copy
+          contact details into other stores, or share records outside the
+          organization.
+        permanent: false
+        exclusive: false
+        rights:
+          - Display
+          - Adaptation
+      termination:
+        noticePeriod: 90
+        terminationConditions: >-
+          Access ends when the approved purpose ends. Copies must be deleted
+          within 30 days.
+      governance:
+        ownership: The Customer domain owns the record and its definition.
+        audit: Access to contact details is logged and reviewed every quarter.
+        confidentiality: Contains personal data classified as confidential.
+        applicableLaws: GDPR, CCPA, and other applicable privacy laws
+
+  dataHolder:
+    en:
+      legalName: Example Outdoor Co.
+      businessDomain: Customer
+      contactName: Morgan Ellery, Customer Data Product Owner
+      email: customer-data@example.com

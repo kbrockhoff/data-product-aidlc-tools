@@ -1,0 +1,84 @@
+# Technical definition of the product described in product.odpi.yaml.
+# Endpoints are added from the platform binding.
+# ODPI status "acceptance" maps to "draft" here, because the product is not yet
+# released for general use.
+apiVersion: v1.1.0
+kind: DataProduct
+id: customer-support-briefing
+name: Customer Support Briefing
+version: 0.9.0
+status: draft
+type: consumerAligned
+domain: Customer Support
+tenant: Example Outdoor Co.
+
+tags:
+  - ai-agent
+  - personal-data
+
+description:
+  purpose: >-
+    Assembles facts, permissions, and guidance about one customer for an AI agent.
+  usage: >-
+    Both ports return the same briefing. Access is limited to one customer in each
+    conversation.
+  limitations: >-
+    If consent or allowed actions cannot be retrieved, no briefing is returned and
+    the conversation goes to a person.
+
+inputPorts:
+  - name: customer-360
+    version: 3.0.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02
+  - name: order-records
+    version: 2.1.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a01
+  - name: support-system
+    tags:
+      - source-system
+  - name: support-action-policy
+    tags:
+      - source-system
+
+outputPorts:
+  - name: support-agent-connection
+    description: Read-only MCP access to the briefing
+    type: AI
+    version: 0.9.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a09
+    inputContracts:
+      - id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02
+        version: 3.0.0
+      - id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a01
+        version: 2.1.0
+  - name: briefing-api
+    description: The same briefing for support applications
+    type: API
+    version: 0.9.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a09
+    inputContracts:
+      - id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02
+        version: 3.0.0
+      - id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a01
+        version: 2.1.0
+
+managementPorts:
+  - name: customer-support-briefing-observability
+    content: observability
+    type: rest
+    description: >-
+      Latest quality check results and service level measurements for each output
+      port
+
+support:
+  - channel: support-data
+    url: mailto:support-data@example.com
+    tool: email
+    scope: issues
+
+team:
+  name: Support Data
+  members:
+    - username: avery.nakamura@example.com
+      name: Avery Nakamura
+      role: owner

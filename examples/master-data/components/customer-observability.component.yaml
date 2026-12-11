@@ -1,0 +1,23 @@
+# Signals published on the customer-360-observability management port.
+apiVersion: dpspec/v1
+kind: DataComponent
+id: customer-observability
+name: Customer 360 signals
+type: observability
+appliesTo:
+  - port: customer-tables
+  - port: customer-lookup-api
+spec:
+  signals:
+    - name: merge freshness
+      kind: freshness
+      threshold: {operator: "<=", value: 15, unit: minute}
+      severity: page
+    - name: lookup availability
+      kind: availability
+      threshold: {operator: ">=", value: 99.9, unit: percent}
+      severity: page
+    - name: segment completeness
+      kind: quality
+      threshold: {operator: "<=", value: 3, unit: percent}
+      severity: ticket

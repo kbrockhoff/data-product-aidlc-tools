@@ -1,0 +1,37 @@
+[project]
+name = "dpspec-dbt"
+version = "0.1.0"
+description = "dpspec translator: dbt sources, model properties, contracts, and data tests"
+requires-python = ">=3.12"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+keywords = ["dpspec", "data product", "data contract", "dbt"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Database",
+  "Topic :: Software Development :: Quality Assurance",
+  "Typing :: Typed",
+]
+dependencies = ["dpspec>=0.1,<0.2", "ruamel.yaml>=0.18"]
+
+[project.urls]
+Homepage = "https://github.com/kbrockhoff/data-product-aidlc-tools"
+Documentation = "https://github.com/kbrockhoff/data-product-aidlc-tools/blob/main/docs/adopting.md"
+Changelog = "https://github.com/kbrockhoff/data-product-aidlc-tools/blob/main/packages/dpspec-dbt/CHANGELOG.md"
+Issues = "https://github.com/kbrockhoff/data-product-aidlc-tools/issues"
+
+[project.entry-points."dpspec.translators"]
+dbt = "dpspec_dbt:DbtTranslator"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"

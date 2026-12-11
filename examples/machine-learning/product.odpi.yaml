@@ -1,0 +1,228 @@
+# Machine learning data product: reusable, versioned inputs for models.
+# Endpoints and authentication are added from the platform binding on publish.
+schema: https://opendataproducts.org/v4.2/schema/odps.yaml
+version: "4.2"
+product:
+  details:
+    en:
+      name: Customer Retention Features
+      productID: customer-retention-features
+      visibility: organisation
+      status: production
+      type: derived data
+      productVersion: 4.0.0
+      versionNotes: >-
+        Breaking change. Support contacts are now counted over 90 days instead
+        of 60. Version 3 stays available until 2027-03-31 so that models can be
+        retrained.
+      created: "2025-04-07"
+      updated: "2026-10-19"
+      portfolioPriority: high
+      governanceProfile: enforced
+      valueProposition: >-
+        Train and run every retention model on the same customer inputs, and
+        trace a change in model behavior to the input that caused it.
+      description: >-
+        A shared set of customer features, including tenure, order frequency,
+        support history, and loyalty usage, with one row per customer per day.
+        Also includes the past outcome used as a training label: no order in the
+        180 days after the feature date. Features use only information known on
+        their date, so training data does not leak future outcomes. The same
+        definitions produce the training history and the values served to live
+        models. Customers are identified only by their Customer 360 ID.
+      issues: >-
+        Labels are empty for the most recent 180 days, because the outcome is
+        not yet known. Loyalty features are empty before 2025-01-01.
+      productSeries: Model Inputs
+      categories:
+        - machine learning
+      tags:
+        - features
+        - churn
+        - retention
+        - pseudonymized
+      useCases:
+        - useCase:
+            useCaseTitle: Train churn models
+            useCaseDescription: >-
+              Data scientists build training sets from any past date without
+              recalculating features.
+        - useCase:
+            useCaseTitle: Score customers
+            useCaseDescription: >-
+              Live retention models read the latest features for a customer when
+              choosing an offer.
+        - useCase:
+            useCaseTitle: Investigate model drift
+            useCaseDescription: >-
+              Machine learning engineers compare live and training distributions
+              for a given feature version.
+      recommendedDataProducts:
+        - https://example.com/data-products/customer-360/product.odpi.yaml
+        - https://example.com/data-products/order-records/product.odpi.yaml
+
+  productStrategy:
+    status: Active
+    startDate: "2026-04-01"
+    endDate: "2027-03-31"
+    objectives:
+      - en: Identify customers at risk of leaving early enough to act
+    contributesToKPI:
+      id: KPI-RET-001
+      name: Annual customer retention rate
+      unit: percent
+      target: 82
+      direction: at_least
+      timeframe: 2027-Q1
+      frequency: quarterly
+      owner: Vice President of Customer Marketing
+    productKPIs:
+      - id: KPI-RET-001-A
+        name: Retention models using shared features
+        unit: percent
+        target: 100
+        direction: at_least
+        frequency: quarterly
+        calculation: >-
+          Production retention models that read this product / all production
+          retention models * 100
+      - id: KPI-RET-001-B
+        name: Time to prepare a training set
+        unit: days
+        target: 1
+        direction: at_most
+        frequency: quarterly
+        calculation: >-
+          Median days from the start of a model project to its first complete
+          training set
+
+  contract:
+    default:
+      id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a07
+      type: ODCS
+      contractVersion: 3.2.0
+      contractURL: https://example.com/contracts/customer-retention-features
+    online:
+      id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a08
+      type: ODCS
+      contractVersion: 3.2.0
+      contractURL: https://example.com/contracts/customer-retention-features-online
+
+  dataAccess:
+    default:
+      name:
+        en: Feature history
+      description:
+        en: Daily features and labels for training, testing, and drift analysis
+      outputPortType: SQL
+      documentationURL: https://example.com/docs/customer-retention-features/history
+      contract:
+        $ref: '#/product/contract/default'
+    onlineAPI:
+      name:
+        en: Latest features API
+      description:
+        en: The latest features for one customer, without labels, for live models
+      outputPortType: API
+      format: JSON
+      specification: OAS
+      documentationURL: https://example.com/docs/customer-retention-features/api
+      contract:
+        $ref: '#/product/contract/online'
+
+  dataQuality:
+    declarative:
+      default:
+        displaytitle:
+          en: Model input quality
+        description:
+          en: A daily load that misses an objective is held back from live models
+        dimensions:
+          - dimension: consistency
+            displaytitle:
+              en: Live values match training values
+            description:
+              en: >-
+                Sampled API values equal to the feature history for the same
+                customer, date, and version
+            objective: 99
+            unit: percentage
+            weight: 40
+          - dimension: uniqueness
+            displaytitle:
+              en: One row per customer per day
+            objective: 100
+            unit: percentage
+            weight: 20
+          - dimension: completeness
+            displaytitle:
+              en: Required features populated
+            objective: 98
+            unit: percentage
+            weight: 20
+          - dimension: validity
+            displaytitle:
+              en: Values within the documented range
+            objective: 99
+            unit: percentage
+            weight: 20
+
+  SLA:
+    declarative:
+      default:
+        name:
+          en: Model serving
+        description:
+          en: Uptime and response time apply to the latest features API
+        dimensions:
+          - dimension: updateFrequency
+            objective: 1
+            unit: days
+            weight: 40
+          - dimension: uptime
+            objective: "99.5"
+            unit: percent
+            weight: 30
+          - dimension: responseTime
+            description: 95th percentile for one customer
+            objective: 50
+            unit: milliseconds
+            weight: 30
+        support:
+          email: ml-features@example.com
+          emailServiceHours: Mon-Fri 08:00-17:00 UTC
+          documentationURL: https://example.com/docs/customer-retention-features/support
+
+  license:
+    en:
+      scope:
+        definition: >-
+          Internal use for training, evaluating, and running models that help
+          retain customers.
+        restrictions: >-
+          Do not use for credit, pricing, or employment decisions, and do not
+          attempt to re-identify customers.
+        permanent: false
+        exclusive: false
+        rights:
+          - Reproduction
+          - Adaptation
+      termination:
+        noticePeriod: 90
+        terminationConditions: >-
+          Training sets must be deleted when the model that uses them is
+          retired.
+      governance:
+        ownership: The Customer Marketing domain owns the feature definitions.
+        audit: >-
+          Each model must record the feature version and date range it was
+          trained on.
+        confidentiality: Contains pseudonymized personal data.
+        applicableLaws: GDPR, CCPA, and other applicable privacy laws
+
+  dataHolder:
+    en:
+      legalName: Example Outdoor Co.
+      businessDomain: Customer Marketing
+      contactName: Sasha Lindqvist, Retention Data Product Owner
+      email: ml-features@example.com

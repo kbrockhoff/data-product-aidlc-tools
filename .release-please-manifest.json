@@ -1,0 +1,5 @@
+{
+  "packages/dpspec": "0.0.0",
+  "packages/dpspec-aws-lakehouse": "0.0.0",
+  "packages/dpspec-dbt": "0.0.0"
+}

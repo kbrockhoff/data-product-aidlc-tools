@@ -1,0 +1,82 @@
+# Technical definition of the product described in product.odpi.yaml.
+# Endpoints are added from the platform binding.
+apiVersion: v1.1.0
+kind: DataProduct
+id: customer-retention-features
+name: Customer Retention Features
+version: 4.0.0
+status: active
+type: consumerAligned
+domain: Customer Marketing
+tenant: Example Outdoor Co.
+
+tags:
+  - features
+  - personal-data
+
+description:
+  purpose: >-
+    Calculates retention features once, for both training and live models.
+  usage: >-
+    Train from the history and serve from the API. Both ports use the same feature
+    definitions and version.
+  limitations: >-
+    A change to a feature definition requires a new major version and retrained
+    models.
+
+inputPorts:
+  - name: customer-360
+    version: 3.0.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02
+  - name: order-records
+    version: 2.1.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a01
+  - name: support-system
+    tags:
+      - source-system
+  - name: loyalty-system
+    tags:
+      - source-system
+
+outputPorts:
+  - name: feature-history
+    description: Daily features and labels
+    type: SQL
+    version: 4.0.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a07
+    inputContracts:
+      - id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02
+        version: 3.0.0
+      - id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a01
+        version: 2.1.0
+  - name: latest-features-api
+    description: Latest features for one customer, without labels
+    type: API
+    version: 4.0.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a08
+    inputContracts:
+      - id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02
+        version: 3.0.0
+      - id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a01
+        version: 2.1.0
+
+managementPorts:
+  - name: customer-retention-features-observability
+    content: observability
+    type: rest
+    description: >-
+      Latest quality check results and service level measurements for each output
+      port
+
+support:
+  - channel: ml-features
+    url: mailto:ml-features@example.com
+    tool: email
+    scope: issues
+
+team:
+  name: Retention Data
+  members:
+    - username: sasha.lindqvist@example.com
+      name: Sasha Lindqvist
+      role: owner

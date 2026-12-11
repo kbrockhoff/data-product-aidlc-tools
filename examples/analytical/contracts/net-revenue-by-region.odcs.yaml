@@ -1,0 +1,187 @@
+# Servers are added from the platform binding.
+apiVersion: v3.2.0
+kind: DataContract
+id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a04
+name: Net Revenue by Region
+version: 1.4.0
+status: active
+domain: Finance
+tenant: Example Outdoor Co.
+
+tags:
+  - revenue
+  - finance
+
+description:
+  purpose: >-
+    Defines the certified net revenue figures behind the dashboard and the SQL view.
+  usage: >-
+    Sum net_revenue_usd across days and regions. Filter on period_status to separate
+    closed and provisional figures.
+  limitations: >-
+    Do not recalculate net revenue from Order Records, because invoices, credits,
+    and finance exchange rates are applied here.
+
+context:
+  instructions: >-
+    Use net_revenue_usd for any question about revenue, net revenue, or sales value.
+    State whether the period is open or closed.
+  verifiedStatements:
+    - id: quarter_by_region
+      question: What was net revenue by region last quarter?
+      answer: >-
+        Sum net_revenue_usd by region for the dates in the last calendar quarter.
+        If any row has period_status open, say that the figure is provisional.
+  constraints:
+    - id: no_mixed_rates
+      constraint: Do not present a total that includes open periods as final.
+
+schema:
+  - name: net_revenue_daily
+    logicalType: object
+    physicalType: view
+    description: Net revenue and its components
+    dataGranularityDescription: One row per region and day
+    properties:
+      - name: revenue_date
+        logicalType: date
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        semanticType: dimension
+        classification: internal
+        description: Date the order was shipped, in UTC
+      - name: region
+        logicalType: string
+        primaryKey: true
+        primaryKeyPosition: 2
+        required: true
+        semanticType: dimension
+        classification: internal
+        description: Billing region of the customer in Customer 360
+        enum:
+          - value: NA
+            description: North America
+          - value: EMEA
+            description: Europe, Middle East, and Africa
+          - value: APAC
+            description: Asia Pacific
+          - value: LATAM
+            description: Latin America
+          - value: UNKNOWN
+            description: The customer has no billing region
+      - name: invoiced_usd
+        logicalType: number
+        required: true
+        semanticType: measure
+        classification: internal
+        description: >-
+          Invoiced value of shipped orders, before discounts, excluding sales tax
+          and shipping charges
+      - name: discounts_usd
+        logicalType: number
+        required: true
+        semanticType: measure
+        classification: internal
+        description: Discounts on those orders, as a positive amount
+      - name: returns_usd
+        logicalType: number
+        required: true
+        semanticType: measure
+        classification: internal
+        description: >-
+          Value of returned items, as a positive amount, on the date of the return
+      - name: credits_usd
+        logicalType: number
+        required: true
+        semanticType: measure
+        classification: internal
+        description: >-
+          Other credits issued, as a positive amount, on the date of the credit
+      - name: net_revenue_usd
+        logicalType: number
+        required: true
+        semanticType: measure
+        classification: internal
+        description: >-
+          Certified net revenue: invoiced_usd - discounts_usd - returns_usd - credits_usd
+      - name: prior_year_net_revenue_usd
+        logicalType: number
+        semanticType: measure
+        classification: internal
+        description: >-
+          Net revenue for the same region and calendar date one year earlier. Empty
+          if there is no such date.
+      - name: period_status
+        logicalType: string
+        required: true
+        semanticType: dimension
+        classification: internal
+        description: Whether finance has closed the month
+        enum:
+          - value: open
+            description: Provisional. Converted at the latest daily exchange rate.
+          - value: closed
+            description: Approved by finance. Converted at the month-end exchange
+              rate.
+      - name: updated_at
+        logicalType: timestamp
+        required: true
+        classification: internal
+        description: When the row was last calculated, in UTC
+    quality:
+      - id: matches_ledger
+        type: text
+        dimension: accuracy
+        description: >-
+          Net revenue for every closed month is within 0.1% of the general ledger.
+        method: reconciliation
+      - id: regions_match_company_total
+        type: text
+        dimension: consistency
+        description: >-
+          The sum of all regions equals company net revenue calculated directly
+          from invoices and credits.
+        method: reconciliation
+      - id: components_match_net
+        type: sql
+        dimension: consistency
+        description: Net revenue equals its components in every row
+        query: |
+          SELECT COUNT(*)
+          FROM {object}
+          WHERE ABS(net_revenue_usd
+                    - (invoiced_usd - discounts_usd - returns_usd - credits_usd)) > 0.01
+        mustBe: 0
+        unit: rows
+      - id: revenue_has_region
+        type: sql
+        dimension: completeness
+        description: At least 99% of invoiced revenue is assigned to a region
+        query: |
+          SELECT 100.0 * SUM(CASE WHEN region <> 'UNKNOWN' THEN invoiced_usd ELSE 0 END)
+                 / NULLIF(SUM(invoiced_usd), 0)
+          FROM {object}
+        mustBeGreaterOrEqualTo: 99
+        unit: percent
+
+slaProperties:
+  - property: frequency
+    value: 1
+    unit: day
+  - property: timeOfAvailability
+    value: 06:00Z
+    description: The previous day's figures are available by this time
+  - property: availability
+    value: 99
+    unit: percent
+  - property: retention
+    value: 7
+    unit: year
+    element: net_revenue_daily.revenue_date
+
+roles:
+  - role: net-revenue-reader
+    access: read
+    description: Finance, sales, and leadership
+    firstLevelApprovers: Finance Data Product Owner

@@ -1,0 +1,12 @@
+# Platform values for the dbt target in the development environment.
+# Settings are validated by the dbt translator. Values are fictional.
+apiVersion: dpspec/v1
+kind: Binding
+target: dbt
+environment: dev
+settings:
+  project: customer_360
+  adapter: duckdb
+  schema: customer_360
+secretRefs:
+  warehousePassword: env:CUSTOMER_360_DBT_PASSWORD

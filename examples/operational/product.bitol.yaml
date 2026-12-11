@@ -1,0 +1,71 @@
+# Technical definition of the product described in product.odpi.yaml.
+# Endpoints are added from the platform binding.
+apiVersion: v1.1.0
+kind: DataProduct
+id: live-stock-check
+name: Live Stock Check
+version: 2.3.0
+status: active
+type: consumerAligned
+domain: Supply Chain
+tenant: Example Outdoor Co.
+
+tags:
+  - inventory
+
+description:
+  purpose: >-
+    Serves current availability to applications while a decision is being made.
+  usage: >-
+    Call the API to confirm a sale. Subscribe to the feed to update product pages
+    or block a recalled item.
+  limitations: >-
+    Holds current state only. It is not a source for stock history or reporting.
+
+inputPorts:
+  - name: warehouse-management-system
+    tags:
+      - source-system
+  - name: store-inventory-system
+    tags:
+      - source-system
+  - name: order-reservation-system
+    tags:
+      - source-system
+  - name: product-quality-system
+    tags:
+      - source-system
+
+outputPorts:
+  - name: stock-check-api
+    description: Availability for up to 50 items per request
+    type: API
+    version: 2.3.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a05
+  - name: availability-change-feed
+    description: >-
+      Events when an item becomes sellable or blocked. Delivered at least once.
+    type: stream
+    version: 2.0.0
+    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a06
+
+managementPorts:
+  - name: live-stock-check-observability
+    content: observability
+    type: rest
+    description: >-
+      Latest quality check results and service level measurements for each output
+      port
+
+support:
+  - channel: inventory-data
+    url: mailto:inventory-data@example.com
+    tool: email
+    scope: issues
+
+team:
+  name: Inventory Data
+  members:
+    - username: jules.okafor@example.com
+      name: Jules Okafor
+      role: owner

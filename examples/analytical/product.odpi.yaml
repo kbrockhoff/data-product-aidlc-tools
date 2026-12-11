@@ -1,0 +1,179 @@
+# Analytical data product: a metric the whole organization agrees on.
+# Endpoints and authentication are added from the platform binding on publish.
+schema: https://opendataproducts.org/v4.2/schema/odps.yaml
+version: "4.2"
+product:
+  details:
+    en:
+      name: Net Revenue by Region
+      productID: net-revenue-by-region
+      visibility: organisation
+      status: production
+      type: analytic view
+      productVersion: 1.4.0
+      versionNotes: Adds comparison with the same period of the prior year.
+      created: "2025-06-16"
+      updated: "2026-09-21"
+      portfolioPriority: high
+      governanceProfile: audit_ready
+      valueProposition: >-
+        Finance, sales, and leadership report the same revenue figure, so
+        meetings are about what to do, not whose number is right.
+      description: >-
+        The approved definition of net revenue, by region and day. Net revenue
+        is the invoiced value of shipped orders, minus discounts, returns, and
+        credits, excluding sales tax and shipping charges. Amounts are converted
+        to US dollars at the finance month-end rate, or the latest daily rate
+        until the month closes. Region is the customer's billing region in
+        Customer 360, not the sales representative's territory.
+      issues: >-
+        Figures for the open month are provisional and can change until finance
+        closes it, normally on the fifth business day.
+      productSeries: Executive Metrics
+      categories:
+        - analytical
+      tags:
+        - revenue
+        - finance
+        - certified-metric
+      useCases:
+        - useCase:
+            useCaseTitle: Monthly business review
+            useCaseDescription: >-
+              Leadership compares regional performance using closed figures that
+              finance has approved.
+        - useCase:
+            useCaseTitle: Regional sales planning
+            useCaseDescription: >-
+              Sales leaders track progress against regional targets during the
+              month.
+        - useCase:
+            useCaseTitle: Reconcile to the general ledger
+            useCaseDescription: >-
+              Finance analysts compare closed months with the ledger and
+              investigate differences.
+      recommendedDataProducts:
+        - https://example.com/data-products/customer-360/product.odpi.yaml
+        - https://example.com/data-products/order-records/product.odpi.yaml
+
+  productStrategy:
+    status: Active
+    startDate: "2026-01-01"
+    endDate: "2026-12-31"
+    objectives:
+      - en: Report one revenue figure across finance, sales, and leadership
+    contributesToKPI:
+      id: KPI-FIN-001
+      name: Time to close monthly reporting
+      unit: business days
+      target: 5
+      direction: at_most
+      timeframe: 2026-Q4
+      frequency: monthly
+      owner: Chief Financial Officer
+    productKPIs:
+      - id: KPI-FIN-001-A
+        name: Revenue reports using the certified metric
+        unit: percent
+        target: 100
+        direction: at_least
+        frequency: quarterly
+        calculation: >-
+          Recurring revenue reports sourced from this product / all recurring
+          revenue reports * 100
+      - id: KPI-FIN-001-B
+        name: Variance from the general ledger
+        unit: percent
+        target: 0.1
+        direction: at_most
+        frequency: monthly
+        calculation: >-
+          Absolute difference between net revenue and the ledger for a closed
+          month / ledger amount * 100
+
+  contract:
+    default:
+      id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a04
+      type: ODCS
+      contractVersion: 3.2.0
+      contractURL: https://example.com/contracts/net-revenue-by-region
+
+  dataAccess:
+    default:
+      name:
+        en: Net revenue dashboard
+      description:
+        en: Revenue by region and period, with the calculation shown on the page
+      outputPortType: dashboard
+      documentationURL: https://example.com/docs/net-revenue-by-region/dashboard
+      contract:
+        $ref: '#/product/contract/default'
+    SQL:
+      name:
+        en: Net revenue view
+      description:
+        en: The figures behind the dashboard, by region and day
+      outputPortType: SQL
+      documentationURL: https://example.com/docs/net-revenue-by-region/sql
+      contract:
+        $ref: '#/product/contract/default'
+
+  dataQuality:
+    declarative:
+      default:
+        displaytitle:
+          en: Certified metric quality
+        description:
+          en: Checked daily, and again before finance approves a closed month
+        dimensions:
+          - dimension: accuracy
+            displaytitle:
+              en: Closed months within 0.1% of the ledger
+            objective: 100
+            unit: percentage
+            weight: 50
+          - dimension: consistency
+            displaytitle:
+              en: Regional totals equal the company total
+            objective: 100
+            unit: percentage
+            weight: 30
+          - dimension: completeness
+            displaytitle:
+              en: Revenue assigned to a region
+            objective: 99
+            unit: percentage
+            weight: 20
+
+  SLA:
+    declarative:
+      default:
+        name:
+          en: Daily reporting
+        description:
+          en: The previous day's figures are available by 06:00 UTC
+        dimensions:
+          - dimension: updateFrequency
+            objective: 1
+            unit: days
+            weight: 50
+          - dimension: uptime
+            objective: 99
+            unit: percent
+            weight: 30
+          - dimension: emailResponseTime
+            description: Measured during email service hours
+            objective: 8
+            unit: hours
+            weight: 20
+        support:
+          email: finance-data@example.com
+          emailServiceHours: Mon-Fri 08:00-17:00 UTC
+          documentationURL: https://example.com/docs/net-revenue-by-region/support
+
+  dataHolder:
+    en:
+      legalName: Example Outdoor Co.
+      businessDomain: Finance
+      contactName: Robin Castellan, Finance Data Product Owner
+      email: finance-data@example.com

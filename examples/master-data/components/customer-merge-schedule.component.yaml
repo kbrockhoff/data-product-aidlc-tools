@@ -1,0 +1,19 @@
+# Schedule: what the merge needs, not how an orchestrator runs it. The contract
+# promises a source change reaches the merged record within 15 minutes.
+apiVersion: dpspec/v1
+kind: DataComponent
+id: customer-merge-schedule
+name: Customer merge schedule
+type: schedule
+spec:
+  trigger:
+    every: {value: 5, unit: minute}
+  runs: [customer-merge]
+  dependsOn:
+    - port: crm-system
+    - port: billing-system
+  retries:
+    attempts: 3
+    delay: {value: 1, unit: minute}
+  freshness:
+    within: {value: 15, unit: minute}

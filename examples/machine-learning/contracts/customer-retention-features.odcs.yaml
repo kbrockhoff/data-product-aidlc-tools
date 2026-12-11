@@ -1,0 +1,186 @@
+# Servers are added from the platform binding.
+apiVersion: v3.2.0
+kind: DataContract
+id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a07
+name: Customer Retention Features
+version: 4.0.0
+status: active
+domain: Customer Marketing
+tenant: Example Outdoor Co.
+
+tags:
+  - features
+  - personal-data
+
+description:
+  purpose: >-
+    Defines the daily feature history and labels used to train and evaluate models.
+  usage: >-
+    Choose rows by feature_date and use only rows with a label for training. Keep
+    one feature_version in each training set.
+  limitations: >-
+    Features use only information known at the end of the feature date. Never use
+    is_churned_180d as a model input.
+
+schema:
+  - name: customer_features_daily
+    logicalType: object
+    physicalType: table
+    description: Features and training label for each customer and day
+    dataGranularityDescription: One row per customer and day
+    properties:
+      - name: customer_id
+        logicalType: string
+        primaryKey: true
+        primaryKeyPosition: 1
+        required: true
+        classification: confidential
+        description: Customer 360 ID. No other identifier is included.
+        tags:
+          - personal-data
+          - pseudonymized
+        relationships:
+          - to: ../../master-data/contracts/customer-360.odcs.yaml#/schema/customers_obj/properties/customer_id_prop
+      - name: feature_date
+        logicalType: date
+        primaryKey: true
+        primaryKeyPosition: 2
+        required: true
+        classification: internal
+        description: Last day included in the features, in UTC
+      - name: feature_version
+        logicalType: string
+        required: true
+        classification: internal
+        description: >-
+          Version of the feature definitions used for the row. Record it with every
+          trained model.
+        examples:
+          - 4.0.0
+      - name: tenure_days
+        logicalType: integer
+        logicalTypeOptions:
+          minimum: 0
+        classification: confidential
+        description: Days since customer_since in Customer 360
+        quality:
+          - id: tenure_present
+            type: library
+            dimension: completeness
+            description: At least 98% of rows have a value
+            metric: nullValues
+            mustBeLessOrEqualTo: 2
+            unit: percent
+      - name: orders_90d
+        logicalType: integer
+        logicalTypeOptions:
+          minimum: 0
+        classification: confidential
+        description: >-
+          Orders placed in the 90 days up to the feature date, excluding cancelled
+          orders
+        quality:
+          - id: orders_present
+            type: library
+            dimension: completeness
+            description: At least 98% of rows have a value
+            metric: nullValues
+            mustBeLessOrEqualTo: 2
+            unit: percent
+      - name: days_since_last_order
+        logicalType: integer
+        logicalTypeOptions:
+          minimum: 0
+        classification: confidential
+        description: >-
+          Days since the last order that was not cancelled. Empty if there is none.
+      - name: support_contacts_90d
+        logicalType: integer
+        logicalTypeOptions:
+          minimum: 0
+        classification: confidential
+        description: Support contacts in the 90 days up to the feature date
+        quality:
+          - id: support_present
+            type: library
+            dimension: completeness
+            description: At least 98% of rows have a value
+            metric: nullValues
+            mustBeLessOrEqualTo: 2
+            unit: percent
+      - name: loyalty_points_redeemed_90d
+        logicalType: integer
+        logicalTypeOptions:
+          minimum: 0
+        classification: confidential
+        description: >-
+          Loyalty points redeemed in the 90 days up to the feature date. Empty before
+          2025-01-01 and for customers outside the loyalty program.
+      - name: is_churned_180d
+        logicalType: boolean
+        classification: confidential
+        description: >-
+          Training label. True if the customer placed no order in the 180 days after
+          the feature date. Empty until those days have passed.
+        tags:
+          - label
+    quality:
+      - id: one_row_per_day
+        type: library
+        dimension: uniqueness
+        description: Each customer has one row per day
+        metric: duplicateValues
+        arguments:
+          properties:
+            - customer_id
+            - feature_date
+        mustBe: 0
+        unit: rows
+      - id: features_in_range
+        type: sql
+        dimension: conformity
+        description: >-
+          At least 99% of rows have every feature within its documented range
+        query: |
+          SELECT 100.0 * SUM(CASE WHEN tenure_days < 0
+                                    OR orders_90d < 0
+                                    OR days_since_last_order < 0
+                                    OR support_contacts_90d < 0
+                                    OR loyalty_points_redeemed_90d < 0
+                                  THEN 0 ELSE 1 END) / NULLIF(COUNT(*), 0)
+          FROM {object}
+        mustBeGreaterOrEqualTo: 99
+        unit: percent
+      - id: history_matches_api
+        type: text
+        dimension: consistency
+        description: >-
+          At least 99% of sampled API values equal the feature history for the same
+          customer, date, and version.
+        method: reconciliation
+      - id: no_early_labels
+        type: sql
+        dimension: consistency
+        description: No label is set before its outcome is known
+        query: |
+          SELECT COUNT(*)
+          FROM {object}
+          WHERE is_churned_180d IS NOT NULL
+            AND feature_date >= CURRENT_DATE - INTERVAL '180' DAY
+        mustBe: 0
+        unit: rows
+
+slaProperties:
+  - property: frequency
+    value: 1
+    unit: day
+  - property: retention
+    value: 3
+    unit: year
+    element: customer_features_daily.feature_date
+
+roles:
+  - role: retention-feature-reader
+    access: read
+    description: Data scientists and engineers who work on retention models
+    firstLevelApprovers: Retention Data Product Owner

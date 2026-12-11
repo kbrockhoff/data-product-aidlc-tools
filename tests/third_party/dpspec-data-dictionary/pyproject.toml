@@ -1,0 +1,16 @@
+# A sample third-party translator (spec user story 7, SC-006). It lives outside
+# the uv workspace and depends only on the released dpspec interface.
+[project]
+name = "dpspec-data-dictionary"
+version = "0.3.0"
+description = "Sample dpspec translator: a Markdown data dictionary per product"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = ["dpspec>=0.1,<0.2"]
+
+[project.entry-points."dpspec.translators"]
+data-dictionary = "dpspec_data_dictionary:DataDictionary"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"

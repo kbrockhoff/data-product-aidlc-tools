@@ -1,0 +1,71 @@
+# Mappings between the business layer (ODPI ODPS 4.2) and the technical layer
+# (Bitol ODPS 1.1.0 and ODCS 3.2.0). Lint findings cite these entries.
+# Source: specs/data-product-spec/spec.md, FR-011 to FR-013.
+
+# FR-011: ODPI lifecycle status -> Bitol ODPS and ODCS status.
+status:
+  announcement: proposed
+  draft: proposed
+  development: draft
+  testing: draft
+  acceptance: draft
+  production: active
+  sunset: deprecated
+  retired: retired
+
+# FR-012: ODPI SLA dimension -> ODCS SLA property. "higher" means a larger
+# contract value is stronger; "lower" means a smaller value is stronger.
+sla:
+  uptime: {property: availability, stronger: higher}
+  updateFrequency: {property: frequency, stronger: lower}
+  responseTime: {property: responseTime, stronger: lower}
+  timeToDetect: {property: timeToDetect, stronger: lower}
+  timeToNotify: {property: timeToNotify, stronger: lower}
+  timeToRepair: {property: timeToRepair, stronger: lower}
+
+# FR-040: direction of every ODCS SLA property diff can judge. A change against
+# the direction weakens the SLA. Properties not listed are reported for review.
+contractSla:
+  availability: higher
+  frequency: lower
+  responseTime: lower
+  latency: lower
+  timeToDetect: lower
+  timeToNotify: lower
+  timeToRepair: lower
+  retention: higher
+  throughput: higher
+  errorRate: lower
+
+# ODPI SLA dimensions that are support commitments, never compared.
+supportOnly: [emailResponseTime]
+
+# FR-013: ODPI data quality dimension -> ODCS quality dimension.
+quality:
+  validity: conformity
+
+# Units in seconds, for both ODPI and ODCS spellings. Percent is not a duration.
+units:
+  millisecond: 0.001
+  milliseconds: 0.001
+  ms: 0.001
+  second: 1
+  seconds: 1
+  sec: 1
+  s: 1
+  minute: 60
+  minutes: 60
+  min: 60
+  hour: 3600
+  hours: 3600
+  h: 3600
+  day: 86400
+  days: 86400
+  d: 86400
+  week: 604800
+  weeks: 604800
+  month: 2629800
+  months: 2629800
+  year: 31557600
+  years: 31557600
+  y: 31557600

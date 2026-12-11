@@ -1,0 +1,46 @@
+[project]
+name = "dpspec"
+version = "0.1.0"
+description = "Lint, test, and translate data product specifications written in open standards"
+requires-python = ">=3.12"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+keywords = ["data product", "data contract", "ODCS", "ODPS", "lint", "data mesh"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Database",
+  "Topic :: Software Development :: Quality Assurance",
+  "Typing :: Typed",
+]
+dependencies = [
+  "jsonschema>=4.25",
+  "pydantic>=2.11",
+  "ruamel.yaml>=0.18",
+  "typer>=0.16",
+]
+
+[project.urls]
+Homepage = "https://github.com/kbrockhoff/data-product-aidlc-tools"
+Documentation = "https://github.com/kbrockhoff/data-product-aidlc-tools/blob/main/docs/adopting.md"
+Changelog = "https://github.com/kbrockhoff/data-product-aidlc-tools/blob/main/packages/dpspec/CHANGELOG.md"
+Issues = "https://github.com/kbrockhoff/data-product-aidlc-tools/issues"
+
+[project.optional-dependencies]
+# Fixture and live tests run contract checks through datacontract-cli (research R1).
+test = ["datacontract-cli[duckdb,csv]~=1.2.12"]
+
+[project.scripts]
+dpspec = "dpspec.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"

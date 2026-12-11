@@ -1,0 +1,322 @@
+# External data product: trusted data for customers, partners, and developers.
+# Endpoints and authentication are added from the platform binding on publish.
+schema: https://opendataproducts.org/v4.2/schema/odps.yaml
+version: "4.2"
+product:
+  details:
+    en:
+      name: Partner Product Catalog
+      productID: partner-product-catalog
+      visibility: public
+      status: production
+      type: dataset
+      productVersion: 2.0.0
+      versionNotes: >-
+        Breaking change. Dimensions are now metric, with the unit in a separate
+        field. Version 1 was announced for retirement on 2026-09-01 and stays
+        available until 2027-03-01.
+      created: "2025-02-03"
+      updated: "2026-09-01"
+      portfolioPriority: high
+      governanceProfile: audit_ready
+      valueProposition: >-
+        Pull accurate product specifications, compatibility, and availability
+        straight into your own systems, with no spreadsheets or manual entry.
+      description: >-
+        The catalog of products that Example Outdoor Co. sells through
+        distributors. Each product has a name, identifiers, specifications,
+        images, compatible parts, and availability. Every field is defined in
+        the published documentation. Availability is an indication (in stock,
+        limited, or out of stock) and does not guarantee supply. The catalog
+        contains no personal data, wholesale prices, or unreleased products.
+        Breaking changes are published as a new major version with at least 180
+        days' notice.
+      productSeries: Partner Data
+      categories:
+        - external
+      standards:
+        - GS1 GTIN
+      tags:
+        - product-catalog
+        - distributors
+        - public-api
+      outputFileFormats:
+        - JSON
+        - CSV
+      contentSample: https://example.com/samples/partner-product-catalog.json
+      useCases:
+        - useCase:
+            useCaseTitle: Keep a distributor's store up to date
+            useCaseDescription: >-
+              Distributors load new and changed products into their own systems
+              automatically.
+        - useCase:
+            useCaseTitle: Find compatible parts
+            useCaseDescription: >-
+              Repair shops look up the parts and accessories that fit a product.
+        - useCase:
+            useCaseTitle: Build a product comparison app
+            useCaseDescription: >-
+              Developers use the free plan to show specifications in their own
+              applications.
+
+  productStrategy:
+    status: Active
+    startDate: "2026-01-01"
+    endDate: "2027-12-31"
+    objectives:
+      - en: Make our products the easiest for distributors to list and sell
+    contributesToKPI:
+      id: KPI-PAR-001
+      name: Revenue growth through distributors
+      unit: percent
+      target: 12
+      direction: at_least
+      timeframe: 2027-Q4
+      frequency: quarterly
+      owner: Vice President of Partner Sales
+    productKPIs:
+      - id: KPI-PAR-001-A
+        name: Distributors connected to the catalog
+        unit: percent
+        target: 70
+        direction: at_least
+        frequency: monthly
+        calculation: >-
+          Distributors that retrieved data in the last 30 days / all active
+          distributors * 100
+      - id: KPI-PAR-001-B
+        name: Time to list a new product
+        unit: days
+        target: 2
+        direction: at_most
+        frequency: monthly
+        calculation: >-
+          Median days from publication in the catalog to first listing by a
+          connected distributor
+
+  contract:
+    default:
+      id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a10
+      type: ODCS
+      contractVersion: 3.2.0
+      contractURL: https://example.com/contracts/partner-product-catalog
+
+  dataAccess:
+    default:
+      name:
+        en: Catalog API
+      description:
+        en: Search products, or retrieve only those changed since a given time
+      outputPortType: API
+      format: JSON
+      specification: OAS
+      documentationURL: https://example.com/developers/catalog/api
+      contract:
+        $ref: '#/product/contract/default'
+    file:
+      name:
+        en: Daily catalog file
+      description:
+        en: The complete catalog, for distributors that load data in bulk
+      outputPortType: file
+      format: CSV
+      compression: gzip
+      documentationURL: https://example.com/developers/catalog/files
+      contract:
+        $ref: '#/product/contract/default'
+
+  dataQuality:
+    declarative:
+      default:
+        displaytitle:
+          en: Catalog quality
+        description:
+          en: Checked before each update is published
+        dimensions:
+          - dimension: completeness
+            displaytitle:
+              en: Products with all required specifications
+            objective: 99
+            unit: percentage
+            weight: 40
+          - dimension: accuracy
+            displaytitle:
+              en: Specifications matching the product master
+            objective: 99
+            unit: percentage
+            weight: 40
+          - dimension: conformity
+            displaytitle:
+              en: Valid GTIN identifiers
+            objective: 100
+            unit: percentage
+            weight: 20
+
+  SLA:
+    declarative:
+      default:
+        name:
+          en: Developer
+        description:
+          en: Service targets for the free plan
+        dimensions:
+          - dimension: uptime
+            objective: 99
+            unit: percent
+            weight: 50
+          - dimension: updateFrequency
+            objective: 1
+            unit: days
+            weight: 50
+        support:
+          email: developers@example.com
+          emailServiceHours: Mon-Fri 09:00-17:00 UTC
+          documentationURL: https://example.com/developers/support
+      partner:
+        name:
+          en: Distributor
+        description:
+          en: >-
+            Service level for the paid plan. Response time and hourly updates
+            apply to the API.
+        dimensions:
+          - dimension: uptime
+            objective: "99.9"
+            unit: percent
+            weight: 40
+          - dimension: responseTime
+            description: 95th percentile for one page of results
+            objective: 500
+            unit: milliseconds
+            weight: 20
+          - dimension: updateFrequency
+            objective: 1
+            unit: hours
+            weight: 20
+          - dimension: emailResponseTime
+            description: Measured during email service hours
+            objective: 4
+            unit: hours
+            weight: 20
+        support:
+          phoneNumber: "+12025550178"
+          phoneServiceHours: Mon-Fri 07:00-19:00 UTC
+          email: partner-data@example.com
+          emailServiceHours: Mon-Fri 07:00-19:00 UTC
+          documentationURL: https://example.com/partners/support
+
+  pricingPlans:
+    declarative:
+      en:
+        - name: Developer
+          priceCurrency: USD
+          price: 0
+          billingDuration: month
+          unit: Freemium
+          maxTransactionQuantity: 1000
+          offering:
+            - Catalog API
+            - Up to 1,000 requests per month
+            - Daily updates
+            - Email support
+          dataQuality:
+            $ref: '#/product/dataQuality/declarative/default'
+          SLA:
+            $ref: '#/product/SLA/declarative/default'
+          access:
+            $ref: '#/product/dataAccess/default'
+        - name: Distributor API
+          priceCurrency: USD
+          price: 250
+          billingDuration: month
+          unit: Recurring
+          maxTransactionQuantity: 500000
+          valueAddedTaxIncluded: false
+          offering:
+            - Catalog API
+            - Up to 500,000 requests per month
+            - Hourly updates
+            - Phone and email support
+          notes: >-
+            Free for distributors with an active supply agreement. Otherwise
+            invoiced monthly.
+          dataQuality:
+            $ref: '#/product/dataQuality/declarative/default'
+          SLA:
+            $ref: '#/product/SLA/declarative/partner'
+          access:
+            $ref: '#/product/dataAccess/default'
+        - name: Distributor file
+          priceCurrency: USD
+          price: 100
+          billingDuration: month
+          unit: Recurring
+          valueAddedTaxIncluded: false
+          offering:
+            - Complete catalog file every day
+            - Email support
+          notes: >-
+            Free for distributors with an active supply agreement. Otherwise
+            invoiced monthly.
+          dataQuality:
+            $ref: '#/product/dataQuality/declarative/default'
+          SLA:
+            $ref: '#/product/SLA/declarative/default'
+          access:
+            $ref: '#/product/dataAccess/file'
+
+  license:
+    en:
+      scope:
+        definition: >-
+          Allows registered distributors and developers to use the catalog to
+          list, sell, support, and describe Example Outdoor Co. products.
+        restrictions: >-
+          Do not resell the catalog as a data set, alter specifications or
+          safety information, or imply endorsement by Example Outdoor Co.
+        geographicalArea:
+          - US
+          - CA
+          - EU
+        permanent: false
+        exclusive: false
+        rights:
+          - Reproduction
+          - Display
+          - Distribution
+          - Adaptation
+      termination:
+        noticePeriod: 90
+        terminationConditions: >-
+          Either party may end the license with notice. Stop using the catalog
+          and delete copies within 30 days of the end date.
+        continuityConditions: >-
+          Renews every month until either party gives notice.
+      governance:
+        ownership: >-
+          Example Outdoor Co. owns the catalog, including its text and images.
+        audit: >-
+          Example Outdoor Co. may review public listings for correct use of
+          specifications and safety information.
+        warranties: >-
+          Data is provided to the stated quality and service levels. Availability
+          is indicative and does not guarantee supply.
+        damages: >-
+          Liability is limited to the fees paid in the previous 12 months, where
+          the law allows.
+        confidentiality: >-
+          Catalog content is public. Access credentials are confidential.
+        applicableLaws: Laws of the State of Delaware, United States
+        forceMajeure: >-
+          Neither party is liable for delays caused by events beyond its
+          reasonable control.
+
+  dataHolder:
+    en:
+      legalName: Example Outdoor Co.
+      businessDomain: Partner Sales
+      contactName: Riley Abernathy, Partner Data Product Owner
+      email: partner-data@example.com
+      URL: https://example.com
+      addressCountry: United States

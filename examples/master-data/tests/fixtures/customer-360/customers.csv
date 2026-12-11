@@ -1,0 +1,5 @@
+customer_id,customer_type,segment,account_status,billing_region,customer_since,updated_at
+C-0001,person,regular,active,NA,2019-04-02,2026-11-30T08:15:00Z
+C-0002,business,new,active,EMEA,2026-02-14,2026-11-29T17:40:00Z
+C-0003,person,lapsed,closed,APAC,2017-09-21,2026-10-03T11:05:00Z
+C-0004,person,regular,suspended,LATAM,2021-06-30,2026-11-30T09:00:00Z

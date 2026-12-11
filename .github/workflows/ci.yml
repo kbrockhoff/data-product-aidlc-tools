@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call: # release.yml runs the full CI before releasing
+
+permissions:
+  contents: read
+
+concurrency:
+  # github.workflow is the caller's name when release.yml calls this, so a
+  # release's CI never cancels, or is cancelled by, the push's own CI run.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, type-check, and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Verify vendored and strict schemas
+        run: |
+          uv run python tools/vendor_schemas.py
+          uv run python tools/build_strict_schemas.py
+
+      - name: Ruff
+        run: |
+          uv run ruff check --output-format=github .
+          uv run ruff format --check .
+
+      - name: Pyright
+        run: uv run pyright
+
+      - name: Tests
+        run: uv run pytest
+
+      - name: Lint example products
+        run: uv run dpspec lint examples --format github
+
+      - name: Fixture tests of example products
+        run: uv run dpspec test examples --level fixture --format github
+
+      - name: Check committed translator output
+        run: uv run dpspec translate examples --check --format github
+
+      - name: Third-party translator from outside the workspace
+        env:
+          DPSPEC_REQUIRE_THIRD_PARTY: "1"
+        run: |
+          uv pip install ./tests/third_party/dpspec-data-dictionary
+          uv run --no-sync pytest tests/unit/test_third_party.py
+
+  validate-targets:
+    name: Validate translator output with target tools
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.16.5"
+          terraform_wrapper: false
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: terraform validate and dbt build
+        run: uv run python tools/validate_targets.py examples
+
+  workflow-self-test:
+    name: Reusable workflow on the examples
+    permissions:
+      contents: read
+      attestations: read
+    uses: ./.github/workflows/dpspec.yml
+    with:
+      working-directory: examples
+      release-repository: ${{ github.repository }}
+      source-ref: ${{ github.event.pull_request.head.sha || github.sha }}

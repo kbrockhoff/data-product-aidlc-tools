@@ -1,0 +1,292 @@
+# Mutation suite (spec SC-010). Each case applies one fault to a copy of
+# examples/ and must be caught by exactly the listed rules, and no others.
+#
+# Operations, applied in order:
+#   replace: {file, old, new}   replace the first occurrence of old
+#   append:  {file, text}       append text to a file
+#   write:   {file, text}       create or overwrite a file
+#   delete:  {path}             delete a file or directory
+#   copy:    {from, to}         copy a file
+# Paths are relative to the copied examples directory.
+
+cases:
+  - name: invalid YAML
+    expect: [SCH001]
+    ops:
+      - write: {file: analytical/contracts/broken.odcs.yaml, text: "a: [\n"}
+
+  - name: value fails the official schema
+    expect: [SCH002]
+    ops:
+      - replace: {file: master-data/product.bitol.yaml, old: "kind: DataProduct", new: "kind: 42"}
+
+  - name: misspelled nested key passes only the official schema
+    expect: [STR001]
+    ops:
+      - replace:
+          file: master-data/product.odpi.yaml
+          old: "      productID: customer-360\n"
+          new: "      productID: customer-360\n      prodcutOwner: x\n"
+
+  - name: business document missing
+    expect: [REF001]
+    ops:
+      - delete: {path: analytical/product.odpi.yaml}
+
+  - name: duplicate product id
+    expect: [REF002]
+    ops:
+      - replace: {file: operational/product.bitol.yaml, old: "\nid: live-stock-check\n", new: "\nid: net-revenue-by-region\n"}
+      - replace: {file: operational/product.odpi.yaml, old: "productID: live-stock-check", new: "productID: net-revenue-by-region"}
+
+  - name: duplicate contract id
+    expect: [REF003]
+    ops:
+      - copy: {from: master-data/contracts/customer-360.odcs.yaml, to: analytical/contracts/copy.odcs.yaml}
+
+  # The owned contract is then exposed by no port, which LAY007 also reports.
+  - name: output port names a missing contract
+    expect: [REF004, LAY007]
+    ops:
+      - replace:
+          file: operational/product.bitol.yaml
+          old: "contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a06"
+          new: "contractId: 00000000-0000-0000-0000-000000000000"
+
+  - name: output port exposes another product's contract
+    expect: [REF005, LAY007]
+    ops:
+      - replace:
+          file: operational/product.bitol.yaml
+          old: "contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a06"
+          new: "contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a01"
+
+  - name: input port names a contract that is nowhere
+    expect: [REF006]
+    ops:
+      - replace:
+          file: analytical/product.bitol.yaml
+          old: "contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02"
+          new: "contractId: 00000000-0000-0000-0000-000000000000"
+
+  - name: contract source is not a git reference
+    expect: [REF007]
+    ops:
+      - replace:
+          file: analytical/product.bitol.yaml
+          old: "contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02\n"
+          new: |
+            contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02
+                customProperties:
+                  - property: dpspecContractSource
+                    value: https://example.com/customer-360.odcs.yaml
+
+  - name: contract source has not been fetched
+    expect: [REF008]
+    ops:
+      - replace:
+          file: analytical/product.bitol.yaml
+          old: "contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02\n"
+          new: |
+            contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a02
+                customProperties:
+                  - property: dpspecContractSource
+                    value: git+https://example.com/org/customers@v3.0.0#contracts/customer-360.odcs.yaml
+
+  - name: business contract profile names a contract the product does not own
+    expect: [REF010]
+    ops:
+      - replace:
+          file: analytical/product.odpi.yaml
+          old: "id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a04"
+          new: "id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a01"
+
+  - name: dangling $ref in the business document
+    expect: [REF011]
+    ops:
+      - replace: {file: analytical/product.odpi.yaml, old: "'#/product/contract/default'", new: "'#/product/contract/nope'"}
+
+  - name: dependency cycle
+    expect: [REF012]
+    ops:
+      - replace:
+          file: source-aligned/product.bitol.yaml
+          old: "inputPorts:\n"
+          new: |
+            inputPorts:
+              - name: net-revenue
+                version: 1.4.0
+                contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a04
+
+  - name: business name differs from technical name
+    expect: [LAY001]
+    ops:
+      - replace: {file: master-data/product.bitol.yaml, old: "\nname: Customer 360\n", new: "\nname: Customer Hub\n"}
+
+  - name: business version differs from technical version
+    expect: [LAY002]
+    ops:
+      - replace: {file: master-data/product.bitol.yaml, old: "\nversion: 3.0.0\n", new: "\nversion: 3.0.1\n"}
+
+  - name: technical status does not follow the status mapping
+    expect: [LAY003]
+    ops:
+      - replace: {file: master-data/product.bitol.yaml, old: "\nstatus: active\n", new: "\nstatus: draft\n"}
+
+  - name: business product id differs from technical id
+    expect: [LAY004]
+    ops:
+      - replace: {file: master-data/product.odpi.yaml, old: "productID: customer-360", new: "productID: customer-hub"}
+
+  - name: offered uptime stronger than the contract
+    expect: [LAY005]
+    ops:
+      - replace: {file: operational/product.odpi.yaml, old: 'objective: "99.95"', new: 'objective: "99.99"'}
+
+  - name: offered data quality dimension without a contract rule
+    expect: [LAY006]
+    ops:
+      - replace: {file: operational/product.odpi.yaml, old: "- dimension: timeliness", new: "- dimension: coverage"}
+
+  - name: access profile offers a contract no output port declares
+    expect: [LAY007]
+    ops:
+      - copy: {from: operational/contracts/live-stock-check-events.odcs.yaml, to: operational/contracts/unexposed.odcs.yaml}
+      - replace: {file: operational/contracts/unexposed.odcs.yaml, old: "id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a06", new: "id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a99"}
+      - replace: {file: operational/product.odpi.yaml, old: "id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a06", new: "id: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a99"}
+
+  - name: endpoint written in the business document
+    expect: [LAY008]
+    ops:
+      - replace: {file: master-data/product.odpi.yaml, old: "      outputPortType: SQL\n", new: "      outputPortType: SQL\n      accessURL: https://example.com/sql\n"}
+
+  - name: SLA dimension without a mapping needs review
+    expect: [LAY009]
+    fails: false
+    ops:
+      - replace:
+          file: operational/product.odpi.yaml
+          old: "          - dimension: uptime\n"
+          new: "          - dimension: latency\n            objective: 5\n            unit: seconds\n            weight: 0\n          - dimension: uptime\n"
+
+  - name: contract profile declares the wrong standard version
+    expect: [LAY010]
+    ops:
+      - replace: {file: master-data/product.odpi.yaml, old: "contractVersion: 3.2.0", new: "contractVersion: 3.1.0"}
+
+  - name: product without owner
+    expect: [POL001]
+    ops:
+      - replace: {file: master-data/product.bitol.yaml, old: "role: owner", new: "role: steward"}
+
+  - name: output port without contract
+    expect: [POL002, LAY007]
+    ops:
+      - replace: {file: operational/product.bitol.yaml, old: "    contractId: 5b0c6c1e-7c0b-4a39-9a55-0d6f0f6b1a06\n", new: ""}
+
+  - name: column without classification
+    expect: [POL003]
+    ops:
+      - replace: {file: master-data/contracts/customer-360.odcs.yaml, old: "        classification: confidential\n", new: ""}
+
+  - name: ARN in a description
+    expect: [NEU001]
+    ops:
+      - replace: &description
+          file: master-data/contracts/customer-360.odcs.yaml
+          old: "        description: Persistent ID of the merged customer record\n"
+          new: "        description: arn:aws:s3:::customer-bucket\n"
+
+  - name: account id as a value
+    expect: [NEU002]
+    ops:
+      - replace: {<<: *description, new: "        description: '123456789012'\n"}
+
+  - name: region in a description
+    expect: [NEU003]
+    ops:
+      - replace: {<<: *description, new: "        description: Stored in us-east-1\n"}
+
+  - name: platform hostname in a description
+    expect: [NEU004]
+    ops:
+      - replace: {<<: *description, new: "        description: Query through example.snowflakecomputing.com\n"}
+
+  - name: servers in a contract
+    expect: [NEU005]
+    ops:
+      - append: {file: master-data/contracts/customer-360.odcs.yaml, text: "servers:\n  - server: prod\n    type: local\n    path: data/customers.parquet\n    format: parquet\n"}
+
+  - name: component fails its schema
+    expect: [SCH003]
+    ops:
+      - replace: {file: master-data/components/customer-merge-schedule.component.yaml, old: "  retries:\n    attempts: 3\n", new: "  retries:\n    attempts: many\n"}
+
+  - name: binding fails its schema
+    expect: [SCH004]
+    ops:
+      - replace: {file: master-data/bindings/aws-lakehouse.dev.yaml, old: "environment: dev", new: "environment: Dev Account"}
+
+  - name: link to a missing component
+    expect: [REF013, REF014]
+    ops:
+      - replace: {file: master-data/product.bitol.yaml, old: "url: dpspec:components/customer-merge-schedule.component.yaml", new: "url: dpspec:components/customer-schedule.component.yaml"}
+
+  - name: component not linked
+    expect: [REF014]
+    fails: false
+    ops:
+      - replace: {file: master-data/product.bitol.yaml, old: "  - type: dpspecComponent\n    url: dpspec:components/customer-observability.component.yaml\n", new: ""}
+
+  - name: transformation code missing
+    expect: [REF015]
+    ops:
+      - delete: {path: master-data/transform/customer_merge.sql}
+
+  - name: component names an unknown port
+    expect: [REF016]
+    ops:
+      - replace: {file: master-data/components/customer-observability.component.yaml, old: "port: customer-lookup-api", new: "port: customer-api"}
+
+  - name: duplicate component id
+    expect: [REF017]
+    ops:
+      - replace: {file: master-data/components/customer-observability.component.yaml, old: "id: customer-observability", new: "id: customer-access"}
+
+  - name: business document links a component
+    expect: [LAY011]
+    ops:
+      - replace:
+          file: master-data/product.odpi.yaml
+          old: "documentationURL: https://example.com/docs/customer-360/tables"
+          new: "documentationURL: dpspec:components/customer-merge-schedule.component.yaml"
+
+  - name: secret written in a binding
+    expect: [NEU006]
+    ops:
+      - replace: {file: master-data/bindings/aws-lakehouse.dev.yaml, old: "  tenant: customers\n", new: "  tenant: customers\n  password: hunter2\n"}
+
+  - name: access policy file missing
+    expect: [ACC001]
+    ops:
+      - delete: {path: master-data/policies/customer-360.policy.yaml}
+
+  # No fault: the examples reference a policy file that cannot be validated yet.
+  - name: access policies not validated
+    expect: [ACC100]
+    fails: false
+    ops: []
+
+  - name: suppression without a reason
+    expect: [CFG001]
+    ops:
+      - write: {file: dpspec.yaml, text: "version: 1\nsuppressions:\n  - rule: POL003\n    path: '*'\n"}
+
+  - name: invalid configuration
+    expect: [CFG002]
+    ops:
+      - write: {file: dpspec.yaml, text: "version: 1\nrules:\n  POL003: loud\n"}
+
+# Rules not covered here, with the test that covers them instead.
+not_covered:
+  REF009: tests/unit/test_model.py::test_fetched_contract_with_wrong_id_is_ref009 (needs a fetched repository)
