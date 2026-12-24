@@ -14,7 +14,7 @@ Interface versions: 1.
 | --- | --- | --- |
 | table | storage | Iceberg table per schema object (aws_s3tables_table) |
 | columns | schema | Primitive columns with Iceberg types and required |
-| classification | classification | Column and table &lt;prefix>-sensitivity LF-tags from ODCS classification |
+| classification | classification | Column and table &lt;prefix>-sensitivity LF-tags from ODCS classification; none when an authztools Lake Formation target owns the tables (approximated) |
 | regulations | access | Column and table &lt;prefix>-reg-* LF-tags from the access policy component |
 | domain | other | Table &lt;prefix>-domain LF-tag from the binding |
 | snapshot-retention | retention | Approximated by Iceberg snapshot expiry |

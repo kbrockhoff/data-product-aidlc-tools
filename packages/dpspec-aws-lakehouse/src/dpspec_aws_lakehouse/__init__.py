@@ -15,6 +15,12 @@ guards (research R3), and ``aws_lakeformation_resource_lf_tag`` (singular)
 assignments that follow the module's labeling contract: every column gets a
 sensitivity and every regulation tag, and the table gets the most restrictive
 values.
+
+When the product's access policy is an authztools project with a
+``lakeformation`` target, authztools owns the LF-Tags, tag assignments, and
+grants of the contract's tables (research R4, decision D4). Two writers of the
+same assignments would overwrite each other, so those tables get no LF-tags
+here; lint checks the policy's entity snapshot against the contract instead.
 """
 
 from __future__ import annotations
@@ -25,6 +31,7 @@ from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
+from dpspec.authz import AuthzError, load_project
 from dpspec.findings import Location
 from dpspec.model.resolve import Contract
 from dpspec.translate import (
@@ -118,7 +125,8 @@ FEATURES = (
     Feature(
         "classification",
         Category.CLASSIFICATION,
-        "Column and table <prefix>-sensitivity LF-tags from ODCS classification",
+        "Column and table <prefix>-sensitivity LF-tags from ODCS classification; none when an"
+        " authztools Lake Formation target owns the tables (approximated)",
     ),
     Feature(
         "regulations",
@@ -161,6 +169,7 @@ class Table:
     sensitivity: str = ""
     regulations: list[str] = field(default_factory=list[str])
     snapshot_hours: int | None = None
+    tags_owner: str | None = None  # authztools project that tags this table instead
 
 
 def iceberg_type(prop: dict[str, Json]) -> str | None:
@@ -220,6 +229,8 @@ class _Run:
         self.domain = settings.get("domain")
         self.binding_location = request.binding.document.location("/settings")
         self.coverage: list[CoverageEntry] = []
+        # Contract id -> "<authztools.yaml> (target <id>)" for tables authztools tags.
+        self.tag_owners: dict[str, str] = {}
 
     def cover(
         self,
@@ -262,6 +273,10 @@ class _Run:
                     str(sensitivity) if isinstance(sensitivity, str) else None,
                     component,
                 )
+            owner = self._tag_owner(component)
+            if owner is not None:
+                for contract, _ in self._contracts(component):
+                    self.tag_owners[contract.id] = owner
             if as_list(spec.get("policies")) or as_list(spec.get("permittedPurposes")):
                 self.cover(
                     "fine-grained policies and permitted purposes",
@@ -271,6 +286,26 @@ class _Run:
                     "applied by authorization-sdlc-tools, not by LF-tags",
                 )
         return found
+
+    def _tag_owner(self, component: Component) -> str | None:
+        """The first referenced authztools project with a Lake Formation target, if any."""
+        root = self.request.model.root.resolve()
+        base = self.request.model.root / self.product.directory
+        for raw in as_list(component.spec.get("policies")):
+            path = as_dict(raw).get("path")
+            if not isinstance(path, str):
+                continue
+            config = (base / path).resolve()
+            if not config.is_relative_to(root) or not config.is_file():
+                continue  # ACC001
+            try:
+                target = load_project(config).lakeformation()
+            except AuthzError as error:
+                # Fail closed: emitting tags might fight authztools over the same tables.
+                raise ValueError(f"access policy {path}: {error}") from error
+            if target is not None:
+                return f"{config.relative_to(root).as_posix()} (target {target.id})"
+        return None
 
     def _sensitivity(self, classification: Json, where: Location, what: str) -> str | None:
         if not isinstance(classification, str):
@@ -310,7 +345,7 @@ class _Run:
     ) -> Table | None:
         physical = obj.data.get("physicalName")
         name = physical if isinstance(physical, str) and physical else obj.name
-        table = Table(ident(name), name, zone)
+        table = Table(ident(name), name, zone, tags_owner=self.tag_owners.get(obj.contract.id))
         for at, prop in obj.properties():
             name = prop.get("name")
             if not isinstance(name, str):
@@ -328,6 +363,9 @@ class _Run:
                 )
                 continue
             self.cover(f"column {obj.name}.{name}", Category.SCHEMA, Status.TRANSLATED, where)
+            if table.tags_owner is not None:
+                table.columns.append(Column(name, column_type, prop.get("required") is True, ""))
+                continue
             sensitivity = self._sensitivity(
                 prop.get("classification"),
                 obj.contract.document.location(at + "/classification"),
@@ -338,6 +376,17 @@ class _Run:
             table.columns.append(
                 Column(name, column_type, prop.get("required") is True, sensitivity)
             )
+        if table.tags_owner is not None:
+            self.cover(
+                f"classification and regulation LF-tags of {obj.name}",
+                Category.CLASSIFICATION,
+                Status.APPROXIMATED,
+                obj.location(),
+                f"tagged and granted by authztools project {table.tags_owner};"
+                " dpspec writes no LF-tags for this table",
+            )
+            self._retention(table, obj, storage)
+            return table if table.columns else None
         regulations: list[str] = access[0] if access else []
         component_sensitivity = access[1] if access else None
         component = access[2] if access else None
@@ -369,6 +418,10 @@ class _Run:
                     where,
                     f"not in the binding's regulations ({', '.join(self.regulations)})",
                 )
+        self._retention(table, obj, storage)
+        return table if table.columns else None
+
+    def _retention(self, table: Table, obj: SchemaObject, storage: Component) -> None:
         retention = as_dict(storage.spec.get("retention"))
         snapshots = as_dict(retention.get("snapshots"))
         if snapshots:
@@ -389,7 +442,6 @@ class _Run:
                 storage.location("/spec/retention/rows"),
                 "S3 Tables cannot expire rows by age",
             )
-        return table if table.columns else None
 
     def _tables(self) -> list[Table]:
         access = self._access()
@@ -473,9 +525,8 @@ class _Run:
         result.files["versions.tf"] = VERSIONS.encode()
         result.files["variables.tf"] = VARIABLES.encode()
         result.files["tables.tf"] = "\n".join(_table_hcl(t) for t in tables).encode()
-        result.files["lf_tags.tf"] = "\n".join(
-            _tags_hcl(t, self.domain if isinstance(self.domain, str) else None) for t in tables
-        ).encode()
+        domain = self.domain if isinstance(self.domain, str) else None
+        result.files["lf_tags.tf"] = "\n".join(_tags_hcl(t, domain) for t in tables).encode()
         result.files["outputs.tf"] = _outputs_hcl(tables).encode()
         return result
 
@@ -585,6 +636,11 @@ def _target(table: Table, columns: list[str] | None) -> list[str]:
 
 
 def _tags_hcl(table: Table, domain: str | None) -> str:
+    if table.tags_owner is not None:
+        return (
+            f"# {table.name}: LF-Tags, tag assignments, and grants come from authztools project\n"
+            f"# {table.tags_owner}.\n"
+        )
     out: list[str] = []
     by_value: dict[str, list[str]] = {}
     for column in table.columns:

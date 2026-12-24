@@ -271,6 +271,27 @@ cases:
     ops:
       - delete: {path: master-data/policies/customer-360/authztools.yaml}
 
+  - name: access policy snapshot cannot be read
+    expect: [ACC020]
+    ops:
+      - write: {file: master-data/policies/customer-360/entities.json, text: "{not json"}
+
+  - name: contract column missing from the access policy snapshot
+    expect: [ACC021]
+    ops:
+      - replace:
+          file: master-data/policies/customer-360/entities.json
+          old: '"consumption.customers.segment"'
+          new: '"consumption.customers.segment_renamed"'
+
+  - name: access policy snapshot under-classifies a contract column
+    expect: [ACC022]
+    ops:
+      - replace:
+          file: master-data/contracts/customer-360.odcs.yaml
+          old: "      - name: segment\n        logicalType: string\n        classification: internal"
+          new: "      - name: segment\n        logicalType: string\n        classification: confidential"
+
   # No fault: lint does not call authztools yet, so the policy is not validated.
   - name: access policies not validated
     expect: [ACC100]

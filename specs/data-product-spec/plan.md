@@ -176,6 +176,15 @@ Designed in research R4. Each policy reference names an `authztools.yaml`.
   `.<physicalName>`. An uncovered role is `ACC010`, and a principal with
   access that is not a contract role is `ACC011`. These rules need a report;
   without one, `ACC100` covers them.
+- Snapshot check (decision D4, no toolchain): for a project with a
+  `lakeformation` target, every contract table needs a `Table` entity and
+  every column a `Column` entity `<table id>.<column>` (`ACC021`). Their rank
+  attributes, found through the target's table- and column-level rank tags,
+  must equal the contract's classification; a table's is the most restrictive
+  of its columns and the component's `sensitivity`, and a missing
+  classification is the highest rank (FR-066). A mismatch, or a
+  classification with no tag value, is `ACC022`; an unreadable project,
+  target config, or snapshot is `ACC020`.
 
 ### Diff
 
@@ -344,6 +353,15 @@ Implementation notes (package `dpspec-aws-lakehouse`):
 - Fine-grained policies and permitted purposes are reported as unsupported
   in category `other` (`TRN002`), not `access`: they are applied by
   `authorization-sdlc-tools`, so they must not fail every translation.
+- When an access policy component that applies to a contract references an
+  `authztools.yaml` with a `lakeformation` target, `authztools` owns the
+  LF-Tags, tag assignments, and grants of that contract's tables (research
+  R4, decision D4). The translator then writes no LF-tag resources for them,
+  only a comment in `lf_tags.tf`, and records one `approximated`
+  classification entry per table that names the project. It does not map
+  their classifications, so an unknown one cannot fail the run here; lint's
+  `ACC022` reports it. A project it cannot read fails lint (`ACC020`), and
+  translate refuses the product.
 
 ### dbt translator
 

@@ -82,6 +82,9 @@ can change them under `rules`, except where a rule says it cannot.
 | ID | Severity | Title | Description |
 | --- | --- | --- | --- |
 | ACC001 | error | Access policy file not found | An access policy component references a policy file that does not exist in the product repository (spec FR-024). |
+| ACC020 | error | Access policy snapshot cannot be checked | An access policy's authztools project has a Lake Formation target, but its configuration, target config, or entity snapshot cannot be read (research R4). |
+| ACC021 | error | Contract table or column missing from the policy snapshot | authztools tags and grants only what its entity snapshot lists, so every table and column of the contract needs an entity (research R4, D4). |
+| ACC022 | error | Policy snapshot classification differs from the contract | The snapshot's rank for a table or column differs from the contract's classification (the most restrictive for a table), or the classification has no value in the target's LF-Tag. The contract is the source (research R4, D4). |
 | ACC100 | warning | Access policies not validated | The referenced policy files were not validated because authorization-sdlc-tools is not available (spec FR-025). |
 
 ## CMP: Compatibility

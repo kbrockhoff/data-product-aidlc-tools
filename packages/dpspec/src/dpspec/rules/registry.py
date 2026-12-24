@@ -158,6 +158,16 @@ register(
     Rule("ACC001", E, "Access policy file not found",
          "An access policy component references a policy file that does not exist in the"
          " product repository (spec FR-024)."),
+    Rule("ACC020", E, "Access policy snapshot cannot be checked",
+         "An access policy's authztools project has a Lake Formation target, but its"
+         " configuration, target config, or entity snapshot cannot be read (research R4)."),
+    Rule("ACC021", E, "Contract table or column missing from the policy snapshot",
+         "authztools tags and grants only what its entity snapshot lists, so every table and"
+         " column of the contract needs an entity (research R4, D4)."),
+    Rule("ACC022", E, "Policy snapshot classification differs from the contract",
+         "The snapshot's rank for a table or column differs from the contract's"
+         " classification (the most restrictive for a table), or the classification has no"
+         " value in the target's LF-Tag. The contract is the source (research R4, D4)."),
     Rule("ACC100", W, "Access policies not validated",
          "The referenced policy files were not validated because authorization-sdlc-tools is"
          " not available (spec FR-025)."),

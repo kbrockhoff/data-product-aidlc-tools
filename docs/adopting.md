@@ -218,10 +218,20 @@ is a complete project whose `authztools report` passes.
 
 Name each ODCS role of the contract as a principal in the entity snapshot,
 with the same id, and the contract's tables as `Table` entities whose ids end
-in `.<table name>`; lint will match them (research R4). `authztools` owns the
-Lake Formation LF-Tags, tag assignments, and grants of those tables.
+in `.<table name>`; lint will match them (research R4).
 
-Today lint checks that each referenced configuration exists (`ACC001`) and
+When the project has a `lakeformation` target, `authztools` owns the Lake
+Formation LF-Tags, tag assignments, and grants of the contract's tables, and
+the `aws-lakehouse` translator writes no LF-tags for them. The contract stays
+the source of classification: lint checks that the entity snapshot has a
+`Table` entity for every contract table and a `Column` entity
+(`<table id>.<column>`) for every column (`ACC021`), and that their ranks,
+read through the target's table- and column-level rank tags, match the
+contract's classification (`ACC022`). A table's rank is the most restrictive
+of its columns and the access policy component's `sensitivity`. A snapshot
+lint cannot read is `ACC020`.
+
+Lint also checks that each referenced configuration exists (`ACC001`) and
 warns that the policies were not validated (`ACC100`). Run
 `authztools report --config <authztools.yaml> --out <dir>` yourself, or in CI
 with the shared `authz-check.yml` workflow from `authorization-aidlc-tools`.
@@ -256,6 +266,12 @@ Before the first apply:
   `governance_config.direct_access_exempt_principal_arns`. The table bucket
   policy denies `s3tables:CreateTable` to everyone else.
 - Grant that principal `ASSOCIATE` on the LF-tags it assigns.
+
+If the product's access policy has an `authztools` Lake Formation target,
+`lf_tags.tf` holds only a comment per table: `authztools` tags and grants
+those tables, and its deployment needs the `ASSOCIATE` grants instead. Until
+it applies, new tables keep the tenant's most restrictive labels, so nothing
+is readable too early.
 
 Tables have `prevent_destroy` and ignore later `metadata` changes, because
 the provider replaces a table, and drops its data, on any schema change.
