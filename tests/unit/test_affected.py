@@ -99,18 +99,35 @@ def test_shared_code_outside_the_product_affects_it(repo: Path) -> None:
 
 def test_shared_policy_outside_the_product_affects_it(repo: Path) -> None:
     (repo / "policies").mkdir()
-    (repo / "master-data/policies/customer-360.policy.yaml").rename(
-        repo / "policies/customer-360.policy.yaml"
-    )
+    (repo / "master-data/policies/customer-360").rename(repo / "policies/customer-360")
     component = repo / "master-data/components/customer-access.component.yaml"
     component.write_text(
         component.read_text("utf-8").replace(
-            "path: policies/customer-360.policy.yaml", "path: ../policies/customer-360.policy.yaml"
+            "path: policies/customer-360/authztools.yaml",
+            "path: ../policies/customer-360/authztools.yaml",
         ),
         "utf-8",
     )
     git("add", "-A", cwd=repo)
     git("commit", "-q", "-m", "share", cwd=repo)
     git("tag", "-f", "base", cwd=repo)
-    append(repo / "policies/customer-360.policy.yaml", "# tweak\n")
+    # A file the authztools.yaml names, not the configuration itself.
+    append(repo / "policies/customer-360/policies.cedar", "// tweak\n")
     assert "master-data" in affected(repo)
+
+
+def test_project_input_outside_the_policy_directory_affects_it(repo: Path) -> None:
+    (repo / "shared").mkdir()
+    (repo / "master-data/policies/customer-360/entities.json").rename(repo / "shared/entities.json")
+    config = repo / "master-data/policies/customer-360/authztools.yaml"
+    config.write_text(
+        config.read_text("utf-8").replace(
+            "entities: entities.json", "entities: ../../../shared/entities.json"
+        ),
+        "utf-8",
+    )
+    git("add", "-A", cwd=repo)
+    git("commit", "-q", "-m", "share entities", cwd=repo)
+    git("tag", "-f", "base", cwd=repo)
+    append(repo / "shared/entities.json", "\n")
+    assert affected(repo) == {"master-data", *CONSUMERS}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 from typing import Any
@@ -17,15 +18,30 @@ OUT = "master-data/generated/aws-lakehouse/dev"
 BINDING = "master-data/bindings/aws-lakehouse.dev.yaml"
 STORAGE = "master-data/components/customer-storage.component.yaml"
 CONTRACT = "master-data/contracts/customer-360.odcs.yaml"
+AUTHZ = "master-data/policies/customer-360/authztools.yaml"
+LF_TARGET = "targets:\n  aws-lf:\n    kind: lakeformation\n    config: targets/lakeformation.yaml\n"
 
 
-@pytest.fixture
-def repo(tmp_path: Path) -> Path:
+def _copy(tmp_path: Path) -> Path:
     target = tmp_path / "repo"
     shutil.copytree(EXAMPLES, target)
     shutil.rmtree(target / "master-data/generated")  # start without committed output
     (target / "dpspec.yaml").write_text("version: 1\nrules:\n  ACC100: off\n", encoding="utf-8")
     return target
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    """The example with a policy that has no Lake Formation target: dpspec writes the LF-tags."""
+    target = _copy(tmp_path)
+    edit(target / AUTHZ, LF_TARGET, "targets: {}\n")
+    return target
+
+
+@pytest.fixture
+def delegated(tmp_path: Path) -> Path:
+    """The example as committed: authztools owns Lake Formation (research R4, D4)."""
+    return _copy(tmp_path)
 
 
 def run(repo: Path, **kwargs: Any) -> Any:
@@ -196,3 +212,50 @@ def test_physical_name_names_the_table_and_outputs_are_keyed_by_zone(repo: Path)
     assert 'name             = "consents"' in tables
     outputs = (repo / OUT / "outputs.tf").read_text("utf-8")
     assert '"consumption/consents" = aws_s3tables_table.consents.arn' in outputs
+
+
+def test_authztools_lake_formation_target_takes_over_the_lf_tags(delegated: Path) -> None:
+    result = run(delegated)
+    assert rules(result) <= {"TRN002", "TRN003"}, result.findings
+    out = delegated / OUT
+    tags = (out / "lf_tags.tf").read_text(encoding="utf-8")
+    assert "resource " not in tags
+    assert tags.count("# master-data/policies/customer-360/authztools.yaml (target aws-lf).") == 3
+    tables = (out / "tables.tf").read_text(encoding="utf-8")
+    for table in ("customers", "customer_source_ids", "customer_consents"):
+        assert f'name             = "{table}"' in tables
+    coverage = json.loads((out / "dpspec-coverage.json").read_text(encoding="utf-8"))
+    owned = [e for e in coverage["coverage"] if e["feature"].startswith("classification and")]
+    assert len(owned) == 3
+    assert {e["status"] for e in owned} == {"approximated"}
+
+
+def test_binding_domain_is_reported_when_authztools_owns_the_tags(delegated: Path) -> None:
+    edit(delegated / BINDING, "  tenant: customers\n", "  tenant: customers\n  domain: customer\n")
+    run(delegated)
+    out = delegated / OUT
+    assert "resource " not in (out / "lf_tags.tf").read_text(encoding="utf-8")
+    coverage = json.loads((out / "dpspec-coverage.json").read_text(encoding="utf-8"))
+    domain = [e for e in coverage["coverage"] if e["feature"].startswith("domain LF-tag of")]
+    assert len(domain) == 3
+    assert {e["status"] for e in domain} == {"approximated"}
+    assert all("'customer' is not written" in e["reason"] for e in domain)
+
+
+def test_unknown_classification_does_not_fail_when_authztools_owns_the_tags(
+    delegated: Path,
+) -> None:
+    edit(
+        delegated / CONTRACT,
+        "      - name: segment\n        logicalType: string\n        classification: internal",
+        "      - name: segment\n        logicalType: string\n        classification: secret",
+    )
+    assert "TRN001" not in rules(run(delegated))  # lint's ACC022 reports it instead
+
+
+def test_unreadable_policy_project_fails_closed(delegated: Path) -> None:
+    # Lint reports ACC020, so translate refuses before the translator runs.
+    (delegated / AUTHZ).write_text("- not\n- a mapping\n", encoding="utf-8")
+    result = run(delegated)
+    assert "TRN009" in rules(result)
+    assert result.written == []

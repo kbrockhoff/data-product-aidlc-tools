@@ -22,63 +22,9 @@
       "category": "other",
       "status": "unsupported",
       "file": "master-data/components/customer-access.component.yaml",
-      "line": 12,
+      "line": 13,
       "pointer": "/spec",
       "reason": "applied by authorization-sdlc-tools, not by LF-tags"
-    },
-    {
-      "feature": "classification confidential on access policy customer-access",
-      "category": "classification",
-      "status": "translated",
-      "file": "master-data/components/customer-access.component.yaml",
-      "line": 13,
-      "pointer": "/spec/sensitivity",
-      "reason": ""
-    },
-    {
-      "feature": "classification confidential on access policy customer-access",
-      "category": "classification",
-      "status": "translated",
-      "file": "master-data/components/customer-access.component.yaml",
-      "line": 13,
-      "pointer": "/spec/sensitivity",
-      "reason": ""
-    },
-    {
-      "feature": "classification confidential on access policy customer-access",
-      "category": "classification",
-      "status": "translated",
-      "file": "master-data/components/customer-access.component.yaml",
-      "line": 13,
-      "pointer": "/spec/sensitivity",
-      "reason": ""
-    },
-    {
-      "feature": "regulation gdpr on customer_consents",
-      "category": "access",
-      "status": "translated",
-      "file": "master-data/components/customer-access.component.yaml",
-      "line": 14,
-      "pointer": "/spec/regulations",
-      "reason": ""
-    },
-    {
-      "feature": "regulation gdpr on customer_source_ids",
-      "category": "access",
-      "status": "translated",
-      "file": "master-data/components/customer-access.component.yaml",
-      "line": 14,
-      "pointer": "/spec/regulations",
-      "reason": ""
-    },
-    {
-      "feature": "regulation gdpr on customers",
-      "category": "access",
-      "status": "translated",
-      "file": "master-data/components/customer-access.component.yaml",
-      "line": 14,
-      "pointer": "/spec/regulations",
-      "reason": ""
     },
     {
       "feature": "snapshot retention of customer_consents",
@@ -108,6 +54,15 @@
       "reason": "expires Iceberg snapshots, not rows"
     },
     {
+      "feature": "classification and regulation LF-tags of customers",
+      "category": "classification",
+      "status": "approximated",
+      "file": "master-data/contracts/customer-360.odcs.yaml",
+      "line": 27,
+      "pointer": "/schema/0",
+      "reason": "tagged and granted by authztools project master-data/policies/customer-360/authztools.yaml (target aws-lf); dpspec writes no LF-tags for this table"
+    },
+    {
       "feature": "schema evolution of customers",
       "category": "schema",
       "status": "approximated",
@@ -135,30 +90,12 @@
       "reason": ""
     },
     {
-      "feature": "classification confidential on customers.customer_id",
-      "category": "classification",
-      "status": "translated",
-      "file": "master-data/contracts/customer-360.odcs.yaml",
-      "line": 42,
-      "pointer": "/schema/0/properties/0/classification",
-      "reason": ""
-    },
-    {
       "feature": "column customers.customer_type",
       "category": "schema",
       "status": "translated",
       "file": "master-data/contracts/customer-360.odcs.yaml",
       "line": 55,
       "pointer": "/schema/0/properties/1",
-      "reason": ""
-    },
-    {
-      "feature": "classification internal on customers.customer_type",
-      "category": "classification",
-      "status": "translated",
-      "file": "master-data/contracts/customer-360.odcs.yaml",
-      "line": 58,
-      "pointer": "/schema/0/properties/1/classification",
       "reason": ""
     },
     {
@@ -171,30 +108,12 @@
       "reason": ""
     },
     {
-      "feature": "classification internal on customers.segment",
-      "category": "classification",
-      "status": "translated",
-      "file": "master-data/contracts/customer-360.odcs.yaml",
-      "line": 65,
-      "pointer": "/schema/0/properties/2/classification",
-      "reason": ""
-    },
-    {
       "feature": "column customers.account_status",
       "category": "schema",
       "status": "translated",
       "file": "master-data/contracts/customer-360.odcs.yaml",
       "line": 82,
       "pointer": "/schema/0/properties/3",
-      "reason": ""
-    },
-    {
-      "feature": "classification internal on customers.account_status",
-      "category": "classification",
-      "status": "translated",
-      "file": "master-data/contracts/customer-360.odcs.yaml",
-      "line": 85,
-      "pointer": "/schema/0/properties/3/classification",
       "reason": ""
     },
     {
@@ -207,30 +126,12 @@
       "reason": ""
     },
     {
-      "feature": "classification internal on customers.billing_region",
-      "category": "classification",
-      "status": "translated",
-      "file": "master-data/contracts/customer-360.odcs.yaml",
-      "line": 96,
-      "pointer": "/schema/0/properties/4/classification",
-      "reason": ""
-    },
-    {
       "feature": "column customers.customer_since",
       "category": "schema",
       "status": "translated",
       "file": "master-data/contracts/customer-360.odcs.yaml",
       "line": 116,
       "pointer": "/schema/0/properties/5",
-      "reason": ""
-    },
-    {
-      "feature": "classification internal on customers.customer_since",
-      "category": "classification",
-      "status": "translated",
-      "file": "master-data/contracts/customer-360.odcs.yaml",
-      "line": 119,
-      "pointer": "/schema/0/properties/5/classification",
       "reason": ""
     },
     {
@@ -243,13 +144,13 @@
       "reason": ""
     },
     {
-      "feature": "classification internal on customers.updated_at",
+      "feature": "classification and regulation LF-tags of customer_source_ids",
       "category": "classification",
-      "status": "translated",
+      "status": "approximated",
       "file": "master-data/contracts/customer-360.odcs.yaml",
-      "line": 125,
-      "pointer": "/schema/0/properties/6/classification",
-      "reason": ""
+      "line": 142,
+      "pointer": "/schema/1",
+      "reason": "tagged and granted by authztools project master-data/policies/customer-360/authztools.yaml (target aws-lf); dpspec writes no LF-tags for this table"
     },
     {
       "feature": "schema evolution of customer_source_ids",
@@ -279,30 +180,12 @@
       "reason": ""
     },
     {
-      "feature": "classification internal on customer_source_ids.source_system",
-      "category": "classification",
-      "status": "translated",
-      "file": "master-data/contracts/customer-360.odcs.yaml",
-      "line": 153,
-      "pointer": "/schema/1/properties/0/classification",
-      "reason": ""
-    },
-    {
       "feature": "column customer_source_ids.source_id",
       "category": "schema",
       "status": "translated",
       "file": "master-data/contracts/customer-360.odcs.yaml",
       "line": 160,
       "pointer": "/schema/1/properties/1",
-      "reason": ""
-    },
-    {
-      "feature": "classification confidential on customer_source_ids.source_id",
-      "category": "classification",
-      "status": "translated",
-      "file": "master-data/contracts/customer-360.odcs.yaml",
-      "line": 165,
-      "pointer": "/schema/1/properties/1/classification",
       "reason": ""
     },
     {
@@ -315,13 +198,13 @@
       "reason": ""
     },
     {
-      "feature": "classification confidential on customer_source_ids.customer_id",
+      "feature": "classification and regulation LF-tags of customer_consents",
       "category": "classification",
-      "status": "translated",
+      "status": "approximated",
       "file": "master-data/contracts/customer-360.odcs.yaml",
-      "line": 172,
-      "pointer": "/schema/1/properties/2/classification",
-      "reason": ""
+      "line": 179,
+      "pointer": "/schema/2",
+      "reason": "tagged and granted by authztools project master-data/policies/customer-360/authztools.yaml (target aws-lf); dpspec writes no LF-tags for this table"
     },
     {
       "feature": "schema evolution of customer_consents",
@@ -351,30 +234,12 @@
       "reason": ""
     },
     {
-      "feature": "classification confidential on customer_consents.customer_id",
-      "category": "classification",
-      "status": "translated",
-      "file": "master-data/contracts/customer-360.odcs.yaml",
-      "line": 191,
-      "pointer": "/schema/2/properties/0/classification",
-      "reason": ""
-    },
-    {
       "feature": "column customer_consents.purpose",
       "category": "schema",
       "status": "translated",
       "file": "master-data/contracts/customer-360.odcs.yaml",
       "line": 198,
       "pointer": "/schema/2/properties/1",
-      "reason": ""
-    },
-    {
-      "feature": "classification internal on customer_consents.purpose",
-      "category": "classification",
-      "status": "translated",
-      "file": "master-data/contracts/customer-360.odcs.yaml",
-      "line": 203,
-      "pointer": "/schema/2/properties/1/classification",
       "reason": ""
     },
     {
@@ -387,30 +252,12 @@
       "reason": ""
     },
     {
-      "feature": "classification confidential on customer_consents.is_granted",
-      "category": "classification",
-      "status": "translated",
-      "file": "master-data/contracts/customer-360.odcs.yaml",
-      "line": 213,
-      "pointer": "/schema/2/properties/2/classification",
-      "reason": ""
-    },
-    {
       "feature": "column customer_consents.updated_at",
       "category": "schema",
       "status": "translated",
       "file": "master-data/contracts/customer-360.odcs.yaml",
       "line": 218,
       "pointer": "/schema/2/properties/3",
-      "reason": ""
-    },
-    {
-      "feature": "classification internal on customer_consents.updated_at",
-      "category": "classification",
-      "status": "translated",
-      "file": "master-data/contracts/customer-360.odcs.yaml",
-      "line": 221,
-      "pointer": "/schema/2/properties/3/classification",
       "reason": ""
     }
   ]

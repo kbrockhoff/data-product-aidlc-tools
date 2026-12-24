@@ -1,0 +1,15 @@
+# Fine-grained access policy for the Customer 360 tables, checked with
+# authztools (authorization-sdlc-tools). The access policy component
+# components/customer-access.component.yaml references this file. Values are
+# fictional. Run: authztools report --config authztools.yaml --out out/audit
+schema: schema.cedarschema
+policies: policies.cedar
+entities: entities.json
+invariants: invariants.yaml
+hygiene: true
+targets:
+  aws-lf:
+    kind: lakeformation
+    config: targets/lakeformation.yaml
+lint:
+  ranks: {classification: [0, 2], clearance: [0, 2]}   # public=0, internal=1, confidential=2

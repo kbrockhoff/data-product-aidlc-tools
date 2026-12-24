@@ -1,0 +1,27 @@
+# Lake Formation translation inputs for the Customer 360 policy. authztools
+# owns the LF-Tags, tag assignments and grants of these tables (research R4,
+# decision D4). Values are fictional.
+catalog_id: "111122223333"
+principal_type: User
+role_arn: "arn:aws:iam::111122223333:role/{id}"   # ODCS role -> IAM role
+permissions:                 # source action -> LF permissions
+  read: [SELECT]
+  describe: [DESCRIBE]
+  write: [INSERT, DELETE]
+tags:                        # LF-Tag key -> the resource attribute it carries
+  domain: {level: database, attribute: domain}
+  sensitivity:
+    level: table
+    attribute: classification
+    values: {public: 0, internal: 1, confidential: 2}
+  region_filtered: {level: table, has: row_region_column}
+  column_sensitivity:
+    level: column
+    attribute: classification
+    values: {public: 0, internal: 1, confidential: 2}
+    default: confidential    # carried by databases and tables, so table grants that name the key match
+row_filter:                  # data cells filters for region-restricted reads
+  attribute: region
+  column: row_region_column
+admins:
+  - arn:aws:iam::111122223333:role/exco-dev-lakeformation-admin

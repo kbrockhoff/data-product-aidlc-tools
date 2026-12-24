@@ -1,0 +1,497 @@
+[
+  {
+    "uid": {
+      "type": "User",
+      "id": "customer-360-reader"
+    },
+    "attrs": {
+      "clearance": 2,
+      "regions": [
+        {
+          "__entity": {
+            "type": "Region",
+            "id": "ALL"
+          }
+        }
+      ]
+    },
+    "parents": []
+  },
+  {
+    "uid": {
+      "type": "Database",
+      "id": "consumption"
+    },
+    "attrs": {
+      "domain": {
+        "__entity": {
+          "type": "Domain",
+          "id": "customer"
+        }
+      }
+    },
+    "parents": []
+  },
+  {
+    "uid": {
+      "type": "Table",
+      "id": "consumption.customers"
+    },
+    "attrs": {
+      "database": {
+        "__entity": {
+          "type": "Database",
+          "id": "consumption"
+        }
+      },
+      "classification": 2,
+      "row_region_column": "billing_region"
+    },
+    "parents": [
+      {
+        "type": "Database",
+        "id": "consumption"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "consumption.customers.customer_id"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customers"
+        }
+      },
+      "classification": 2
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customers"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "consumption.customers.customer_type"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customers"
+        }
+      },
+      "classification": 1
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customers"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "consumption.customers.segment"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customers"
+        }
+      },
+      "classification": 1
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customers"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "consumption.customers.account_status"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customers"
+        }
+      },
+      "classification": 1
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customers"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "consumption.customers.billing_region"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customers"
+        }
+      },
+      "classification": 1
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customers"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "consumption.customers.customer_since"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customers"
+        }
+      },
+      "classification": 1
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customers"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "consumption.customers.updated_at"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customers"
+        }
+      },
+      "classification": 1
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customers"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Row",
+      "id": "consumption.customers#NA"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customers"
+        }
+      },
+      "region": {
+        "__entity": {
+          "type": "Region",
+          "id": "NA"
+        }
+      }
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customers"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Row",
+      "id": "consumption.customers#EMEA"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customers"
+        }
+      },
+      "region": {
+        "__entity": {
+          "type": "Region",
+          "id": "EMEA"
+        }
+      }
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customers"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Row",
+      "id": "consumption.customers#APAC"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customers"
+        }
+      },
+      "region": {
+        "__entity": {
+          "type": "Region",
+          "id": "APAC"
+        }
+      }
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customers"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Row",
+      "id": "consumption.customers#LATAM"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customers"
+        }
+      },
+      "region": {
+        "__entity": {
+          "type": "Region",
+          "id": "LATAM"
+        }
+      }
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customers"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Table",
+      "id": "consumption.customer_source_ids"
+    },
+    "attrs": {
+      "database": {
+        "__entity": {
+          "type": "Database",
+          "id": "consumption"
+        }
+      },
+      "classification": 2
+    },
+    "parents": [
+      {
+        "type": "Database",
+        "id": "consumption"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "consumption.customer_source_ids.source_system"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customer_source_ids"
+        }
+      },
+      "classification": 1
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customer_source_ids"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "consumption.customer_source_ids.source_id"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customer_source_ids"
+        }
+      },
+      "classification": 2
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customer_source_ids"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "consumption.customer_source_ids.customer_id"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customer_source_ids"
+        }
+      },
+      "classification": 2
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customer_source_ids"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Table",
+      "id": "consumption.customer_consents"
+    },
+    "attrs": {
+      "database": {
+        "__entity": {
+          "type": "Database",
+          "id": "consumption"
+        }
+      },
+      "classification": 2
+    },
+    "parents": [
+      {
+        "type": "Database",
+        "id": "consumption"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "consumption.customer_consents.customer_id"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customer_consents"
+        }
+      },
+      "classification": 2
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customer_consents"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "consumption.customer_consents.purpose"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customer_consents"
+        }
+      },
+      "classification": 1
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customer_consents"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "consumption.customer_consents.is_granted"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customer_consents"
+        }
+      },
+      "classification": 2
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customer_consents"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Column",
+      "id": "consumption.customer_consents.updated_at"
+    },
+    "attrs": {
+      "table": {
+        "__entity": {
+          "type": "Table",
+          "id": "consumption.customer_consents"
+        }
+      },
+      "classification": 1
+    },
+    "parents": [
+      {
+        "type": "Table",
+        "id": "consumption.customer_consents"
+      }
+    ]
+  }
+]

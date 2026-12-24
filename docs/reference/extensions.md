@@ -55,7 +55,7 @@ A delivery component of a data product. Components state what is needed, not how
 | `sensitivity` | string | yes |  |
 | `regulations` | list of string |  |  |
 | `permittedPurposes` | list of string |  |  |
-| `policies` | list of object |  | Fine-grained policy definitions (authorization-sdlc-tools), by path relative to the product directory. dpspec treats them as opaque. |
+| `policies` | list of object |  | Fine-grained policy definitions, each an authztools.yaml configuration (authorization-sdlc-tools), by path relative to the product directory. dpspec does not interpret their contents. |
 
 ### `spec` for type `observability`
 

@@ -81,8 +81,18 @@ can change them under `rules`, except where a rule says it cannot.
 
 | ID | Severity | Title | Description |
 | --- | --- | --- | --- |
-| ACC001 | error | Access policy file not found | An access policy component references a policy file that does not exist in the product repository (spec FR-024). |
-| ACC100 | warning | Access policies not validated | The referenced policy files were not validated because authorization-sdlc-tools is not available (spec FR-025). |
+| ACC001 | error | Access policy file not found | An access policy component references an authztools.yaml that does not exist in the product repository (spec FR-024). |
+| ACC002 | error | Not a valid authztools configuration | authztools config refused the referenced authztools.yaml (spec FR-024, research R4). |
+| ACC010 | error | Contract role not covered by the access policy | An ODCS role of a contract with tables is not granted its access level on any of them in the authztools report's effective access (spec FR-024). |
+| ACC011 | warning | Principal has access but is not a contract role | A principal of the Lake Formation target can access a contract table through the policy, but the contract does not declare it as a role (spec FR-024). |
+| ACC012 | warning | Role access level not mapped | The ODCS access value of a role is not an action in the Lake Formation target's permissions, so the role cannot be matched (spec FR-024). |
+| ACC020 | error | Access policy snapshot cannot be checked | An access policy's authztools project has a Lake Formation target, but its configuration, target config, or entity snapshot cannot be read (research R4). |
+| ACC021 | error | Contract table or column missing from the policy snapshot | authztools tags and grants only what its entity snapshot lists, so every table and column of the contract needs an entity (research R4, D4). |
+| ACC022 | error | Policy snapshot classification differs from the contract | The snapshot's rank for a table or column differs from the contract's classification (the most restrictive for a table), or the classification has no value in the target's LF-Tag. The contract is the source (research R4, D4). |
+| ACC100 | warning | Access policies not validated | No authztools report was available for a referenced policy: authztools or its toolchain is missing, no --authz-bundle matches, or lint ran with --no-authz (spec FR-025). |
+| ACC101 | error | authztools refused the access policy | authztools report refused the configuration and wrote no report (spec FR-025). |
+| ACC110 | error | authztools finding | A finding of the authztools report, at its own severity (error, warning, or note as info); the message starts with the authztools rule id (spec FR-025). |
+| ACC120 | error | authztools verdict failed | The authztools report verdict fails for a reason other than an error finding: a violated, unknown, or unrun property, insufficient assurance, or an unacknowledged untranslatable rule (spec FR-025). |
 
 ## CMP: Compatibility
 

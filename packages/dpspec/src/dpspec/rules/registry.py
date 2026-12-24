@@ -156,11 +156,42 @@ register(
     Rule("NEU006", E, "Secret value in binding",
          "Bindings hold references to secrets, never their values (spec FR-009)."),
     Rule("ACC001", E, "Access policy file not found",
-         "An access policy component references a policy file that does not exist in the"
+         "An access policy component references an authztools.yaml that does not exist in the"
          " product repository (spec FR-024)."),
+    Rule("ACC002", E, "Not a valid authztools configuration",
+         "authztools config refused the referenced authztools.yaml (spec FR-024, research R4)."),
+    Rule("ACC010", E, "Contract role not covered by the access policy",
+         "An ODCS role of a contract with tables is not granted its access level on any of"
+         " them in the authztools report's effective access (spec FR-024)."),
+    Rule("ACC011", W, "Principal has access but is not a contract role",
+         "A principal of the Lake Formation target can access a contract table through the"
+         " policy, but the contract does not declare it as a role (spec FR-024)."),
+    Rule("ACC012", W, "Role access level not mapped",
+         "The ODCS access value of a role is not an action in the Lake Formation target's"
+         " permissions, so the role cannot be matched (spec FR-024)."),
+    Rule("ACC020", E, "Access policy snapshot cannot be checked",
+         "An access policy's authztools project has a Lake Formation target, but its"
+         " configuration, target config, or entity snapshot cannot be read (research R4)."),
+    Rule("ACC021", E, "Contract table or column missing from the policy snapshot",
+         "authztools tags and grants only what its entity snapshot lists, so every table and"
+         " column of the contract needs an entity (research R4, D4)."),
+    Rule("ACC022", E, "Policy snapshot classification differs from the contract",
+         "The snapshot's rank for a table or column differs from the contract's"
+         " classification (the most restrictive for a table), or the classification has no"
+         " value in the target's LF-Tag. The contract is the source (research R4, D4)."),
     Rule("ACC100", W, "Access policies not validated",
-         "The referenced policy files were not validated because authorization-sdlc-tools is"
-         " not available (spec FR-025)."),
+         "No authztools report was available for a referenced policy: authztools or its"
+         " toolchain is missing, no --authz-bundle matches, or lint ran with --no-authz"
+         " (spec FR-025)."),
+    Rule("ACC101", E, "authztools refused the access policy",
+         "authztools report refused the configuration and wrote no report (spec FR-025)."),
+    Rule("ACC110", E, "authztools finding",
+         "A finding of the authztools report, at its own severity (error, warning, or note as"
+         " info); the message starts with the authztools rule id (spec FR-025)."),
+    Rule("ACC120", E, "authztools verdict failed",
+         "The authztools report verdict fails for a reason other than an error finding: a"
+         " violated, unknown, or unrun property, insufficient assurance, or an unacknowledged"
+         " untranslatable rule (spec FR-025)."),
     Rule("CMP001", E, "Breaking change without a major version increment",
          "diff found a breaking contract change (spec FR-040) and the contract's major version"
          " was not incremented in the same change (FR-041)."),

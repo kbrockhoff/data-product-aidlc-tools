@@ -12,6 +12,7 @@ from dpspec.model.loader import ProductFiles, load_products
 from dpspec.model.refs import GitRefError, fetch, is_git_ref, parse_git_ref
 from dpspec.model.resolve import Model, contract_source, resolve
 from dpspec.rules import access, components, cycles, layers, neutrality, policy, registry, schema
+from dpspec.rules.access_authz import AuthzOptions
 
 
 @dataclass
@@ -82,8 +83,11 @@ def fetch_sources(files: list[ProductFiles]) -> list[Finding]:
     return findings
 
 
-def lint(root: Path, *, fetch_refs: bool = False) -> LintResult:
-    """Lint every product under ``root`` with the configuration in ``root``."""
+def lint(root: Path, *, fetch_refs: bool = False, authz: AuthzOptions | None = None) -> LintResult:
+    """Lint every product under ``root`` with the configuration in ``root``.
+
+    ``authz`` says how to get authztools results; the default runs nothing (ACC100).
+    """
     config, findings = load_config(root)
     files, load_findings = load_products(root)
     if fetch_refs:
@@ -93,7 +97,7 @@ def lint(root: Path, *, fetch_refs: bool = False) -> LintResult:
     findings += schema.check(files)
     findings += cycles.check(model)
     findings += components.check(model)
-    findings += access.check(model)
+    findings += access.check(model, authz)
     findings += layers.check(model)
     findings += policy.check(model)
     findings += neutrality.check(files)

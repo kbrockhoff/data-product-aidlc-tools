@@ -27,7 +27,7 @@ customer-360/
   contracts/customer-360.odcs.yaml  # ODCS 3.2.0
   components/*.component.yaml       # transformation, schedule, storage, access, observability
   bindings/<target>.<env>.yaml      # platform values: accounts, regions, tenants
-  policies/*.policy.yaml            # access policies, from authorization-sdlc-tools
+  policies/<name>/authztools.yaml   # access policy: an authztools project (authorization-sdlc-tools)
   tests/fixtures/<contract>/<object>.csv
   generated/<target>/<env>/         # translator output, committed
 ```
@@ -208,13 +208,59 @@ Cache the directory between CI runs.
 
 ## Access policies
 
-Fine-grained access policies, such as row filters, are written with
-`authorization-sdlc-tools` and stored in the product's `policies/` directory.
-An access policy component references them. Until `authorization-sdlc-tools`
-is available, lint checks only that each referenced file exists (`ACC001`)
-and warns that the policies were not validated (`ACC100`). Translators record
-classification and regulations, and report fine-grained policies as not
-translated (`TRN002`).
+Fine-grained access policies, such as row filters, are an `authztools`
+project (`authorization-sdlc-tools`) stored in the product's `policies/`
+directory: an `authztools.yaml` that names a Cedar schema, the policies, an
+entity snapshot, invariants, and one config per enforcement target. An access
+policy component references the `authztools.yaml`.
+[`examples/master-data/policies/customer-360`](../examples/master-data/policies/customer-360)
+is a complete project whose `authztools report` passes.
+
+Name each ODCS role of the contract as a principal in the entity snapshot,
+with the same id, and the contract's tables as `Table` entities whose ids end
+in `.<table name>`; lint will match them (research R4).
+
+When the project has a `lakeformation` target, `authztools` owns the Lake
+Formation LF-Tags, tag assignments, and grants of the contract's tables, and
+the `aws-lakehouse` translator writes no LF-tags for them. The contract stays
+the source of classification: lint checks that the entity snapshot has a
+`Table` entity for every contract table and a `Column` entity
+(`<table id>.<column>`) for every column (`ACC021`), and that their ranks,
+read through the target's table- and column-level rank tags, match the
+contract's classification (`ACC022`). A table's rank is the most restrictive
+of its columns and the access policy component's `sensitivity`. A snapshot
+lint cannot read is `ACC020`.
+
+Lint also checks that each referenced configuration exists (`ACC001`), and
+validates it with `authztools` (spec FR-025):
+
+- `dpspec lint` runs `authztools config` (`ACC002`) and then
+  `authztools report` for each referenced configuration, from the repository
+  root. It needs `authztools` and its pinned toolchain; set
+  `DPSPEC_AUTHZTOOLS` to the command when it is not on `PATH`, for example
+  `uv run --project ../authorization-aidlc-tools authztools`. The proofs take
+  seconds to minutes.
+- `--authz-bundle <dir>` reads a report bundle instead, for example the
+  `authz-bundle` artifact of the shared `authz-check.yml` workflow. A bundle
+  counts only if its recorded schema, policies, and snapshot match the
+  current files. In the reusable `dpspec.yml` workflow, set
+  `authz-bundle-artifact` to the artifact's name.
+- `--no-authz` skips it. Without a report the policy is not validated
+  (`ACC100`, a warning that says why). `translate` and `test` never run
+  `authztools`.
+
+From the report, each `authztools` finding becomes `ACC110` at its own
+severity, and each other reason its verdict fails becomes `ACC120`; a run
+that `authztools` refuses is `ACC101`. The contract's ODCS roles are then
+matched against the report's effective access on the Lake Formation target:
+a role not granted its `access` on any contract table is `ACC010`, a
+principal with access that is not a role is `ACC011`, and an `access` value
+the target's `permissions` do not map is `ACC012`. Contracts without tables,
+such as an API contract, are not matched.
+
+Translators record classification and regulations, and report fine-grained
+policies as not translated (`TRN002`). A change to any file in the policy
+project's directory marks the product as changed.
 
 ## Translate
 
@@ -243,6 +289,19 @@ Before the first apply:
   `governance_config.direct_access_exempt_principal_arns`. The table bucket
   policy denies `s3tables:CreateTable` to everyone else.
 - Grant that principal `ASSOCIATE` on the LF-tags it assigns.
+
+If the product's access policy has an `authztools` Lake Formation target,
+`lf_tags.tf` holds only a comment per table: `authztools` tags and grants
+those tables, and its deployment needs the `ASSOCIATE` grants instead. Until
+it applies, new tables keep the tenant's most restrictive labels, so nothing
+is readable too early.
+
+> **Do not apply `authztools` 0.1.1 Lake Formation output to an account
+> managed by `terraform-aws-lakehouse`.** It replaces the data lake admins,
+> uses the plural tag resource that strips the module's tags, and addresses
+> the account catalog instead of the S3 Tables catalogs (research R6). Run
+> `authztools report` for its checks only, until a release adapts the
+> output to the module.
 
 Tables have `prevent_destroy` and ignore later `metadata` changes, because
 the provider replaces a table, and drops its data, on any schema change.

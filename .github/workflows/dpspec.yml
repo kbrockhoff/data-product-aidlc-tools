@@ -64,6 +64,15 @@ on:
         description: Fetch pinned contracts from other repositories (lint --fetch).
         type: boolean
         default: false
+      authz-bundle-artifact:
+        description: >-
+          Name of an artifact of this workflow run that holds an authztools
+          report bundle, such as authz-bundle from the authz-check.yml workflow
+          of authorization-aidlc-tools. Lint reads it (--authz-bundle) to
+          validate access policies and match contract roles. Empty: lint
+          reports the policies as not validated (ACC100).
+        type: string
+        default: ""
       python-version:
         type: string
         default: "3.12"
@@ -208,13 +217,23 @@ jobs:
           key: dpspec-contracts-${{ hashFiles('**/product.bitol.yaml') }}
           restore-keys: dpspec-contracts-
 
+      - name: Download authztools report bundle
+        if: inputs.authz-bundle-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.authz-bundle-artifact }}
+          path: ${{ runner.temp }}/authz-bundle
+
       - name: Lint
         id: lint
         env:
           FETCH: ${{ inputs.fetch-contracts }}
+          AUTHZ_BUNDLE: ${{ inputs.authz-bundle-artifact != '' && format('{0}/authz-bundle', runner.temp) || '' }}
         run: |
           args=()
           if [[ "$FETCH" == true ]]; then args+=(--fetch); fi
+          # authztools is not installed here, so without a bundle lint reports ACC100.
+          if [[ -n "$AUTHZ_BUNDLE" ]]; then args+=(--authz-bundle "$AUTHZ_BUNDLE"); fi
           dpspec lint "$ROOT" --format github "${args[@]}"
 
       # The remaining checks run only when lint passes (cheap checks first,
