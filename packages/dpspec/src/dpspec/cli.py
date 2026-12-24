@@ -142,7 +142,7 @@ def lint(
     if no_authz and authz_bundle:
         raise _fail("--no-authz and --authz-bundle cannot be combined")
     if no_authz:
-        authz = AuthzOptions("off")
+        authz = AuthzOptions("skipped")
     elif authz_bundle:
         authz = AuthzOptions("bundle", tuple(authz_bundle))
     else:

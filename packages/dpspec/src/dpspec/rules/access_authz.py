@@ -37,7 +37,8 @@ from dpspec.model.resolve import Contract
 from dpspec.translate.helpers import schema_objects
 
 Json = Any
-Mode = Literal["off", "auto", "bundle"]
+# off: the library default (translate, test); skipped: lint --no-authz.
+Mode = Literal["off", "skipped", "auto", "bundle"]
 CLI_ENV = (
     "DPSPEC_AUTHZTOOLS"  # command to run authztools, e.g. "uv run --project ../authz authztools"
 )
@@ -96,6 +97,9 @@ def check(root: Path, references: list[Reference], options: AuthzOptions) -> lis
     for reference in references:
         if options.mode == "off":
             findings.append(_not_validated(reference, "authztools was not run (use dpspec lint)"))
+            continue
+        if options.mode == "skipped":
+            findings.append(_not_validated(reference, "authztools was skipped (--no-authz)"))
             continue
         if options.mode == "bundle":
             report = _from_bundles(reference, options.bundles)

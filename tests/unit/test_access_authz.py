@@ -147,6 +147,11 @@ def test_library_default_runs_nothing_and_reports_acc100(repo: Path) -> None:
     assert finding.location is not None and finding.location.file == COMPONENT
 
 
+def test_no_authz_says_it_was_skipped(repo: Path) -> None:
+    [finding] = acc(repo, AuthzOptions("skipped"))
+    assert finding.rule_id == "ACC100" and "skipped (--no-authz)" in finding.message
+
+
 def test_missing_cli_is_acc100(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(CLI_ENV, raising=False)
     monkeypatch.setenv("PATH", "")
