@@ -312,3 +312,58 @@ ODCS library quality metrics to dbt tests:
 `error_if` and `warn_if` count failing rows, so percentage thresholds need the
 project generic test. The translator writes its own small set of generic tests
 into the generated project instead of depending on dbt-expectations.
+
+## R6: `authztools` Lake Formation output in a `terraform-aws-lakehouse` account
+
+**Status**: decided (2026-12-24): option (A). Follows R4 decision D4
+(dptools-f9n.13). Evidence: the Terraform `authztools report` emitted for
+`examples/master-data/policies/customer-360` (authztools 0.1.1), and
+`terraform-aws-lakehouse` at `edfe334`.
+
+`terraform-aws-lakehouse` is itself a complete Lake Formation access system:
+it owns the data lake settings, an LF-Tag vocabulary (`<prefix>-tenant-*`,
+`-zone`, `-sensitivity`, `-reg-*`, `-domain`, `-rf-*`, `-meta`), fail-closed
+database labels, persona grants by tag expression, and row filters. The
+`authztools` Lake Formation translator is a second complete system. Applied
+to the same account, they collide:
+
+| # | Collision | `authztools` 0.1.1 emits | The module | Effect |
+| --- | --- | --- | --- | --- |
+| C1 | Data lake settings | `aws_lakeformation_data_lake_settings` with exactly the listed admins (authoritative) | `modules/account-settings` owns the same resource | Each apply removes the other's admins and read-only admins |
+| C2 | Tag assignments | plural `aws_lakeformation_resource_lf_tags` on databases, tables, and columns | plural on databases (its labels); writer pipelines use the singular on tables | The plural replaces every tag on the resource: it strips the module's tenant, zone, sensitivity, regulation, and row-filter tags, which breaks the module's grants and fail-closed defaults (R3) |
+| C3 | Catalog | one `catalog_id` (the account) for tag definitions and resources | tables live in `<account>:s3tablescatalog/<bucket>`, one catalog per zone | Assignments and grants address the wrong catalog |
+| C4 | Database names | entity ids in the snapshot (`consumption`) | namespace = tenant name, a binding value | Platform names inside the policy, against FR-009 |
+| C5 | Tag keys | creates its own keys (`domain`, `sensitivity`, …) | its own vocabulary | Two vocabularies for one meaning; key quota |
+| C6 | Grants | grants on its own keys | persona grants on the module keys | Lake Formation unions grants, so module readers keep access the policy does not show, and the I6 proof does not see them |
+
+Current state after D4: dpspec writes no LF-tags for the example's tables, so
+in a lakehouse account they keep the database's fail-closed labels. Nothing is
+readable too early, but `customer-360-reader` gets no access until this is
+resolved.
+
+### Options
+
+- **(A) `authztools` is the Lake Formation authority, adapted to the module.**
+  Upstream changes to `authztools`: no data lake settings (C1); singular tag
+  assignments on tables and columns only, never databases (C2); a catalog per
+  database (C3) and database names from a variable or binding (C4); existing
+  tag keys referenced, not created, so the config maps attributes onto the
+  module vocabulary (C5); module persona grants declared as account facts so
+  the proof covers them (C6). dpspec stays as after D4. Most work, upstream;
+  one writer per resource.
+- **(B) The module and dpspec own Lake Formation; `authztools` verifies.**
+  dpspec tags tables again in lakehouse accounts, as before D4. The
+  `authztools` project uses the module's keys, deploys nothing to Lake
+  Formation there, and its report proves the policy over the module's grants
+  given as account facts. Partly reverses D4, for this target only. Least
+  work; fine-grained rules beyond the module's (for example column rules on
+  attributes other than sensitivity) cannot be enforced.
+- **(C) `authztools` replaces the module's Lake Formation governance.** The
+  module gains a switch that turns off its tags, labels, and grants, and keeps
+  storage, catalogs, and settings. Large module change; drops its persona
+  model and `lfverify` coverage.
+
+Decided: (A), because it keeps D4's single writer and the formal proof
+over everything that grants access. Until it lands, keep the current
+fail-closed state and do not deploy `authztools` Lake Formation output to a
+lakehouse account. If enforcement is needed sooner, (B) is the interim.

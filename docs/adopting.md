@@ -273,6 +273,13 @@ those tables, and its deployment needs the `ASSOCIATE` grants instead. Until
 it applies, new tables keep the tenant's most restrictive labels, so nothing
 is readable too early.
 
+> **Do not apply `authztools` 0.1.1 Lake Formation output to an account
+> managed by `terraform-aws-lakehouse`.** It replaces the data lake admins,
+> uses the plural tag resource that strips the module's tags, and addresses
+> the account catalog instead of the S3 Tables catalogs (research R6). Run
+> `authztools report` for its checks only, until a release adapts the
+> output to the module.
+
 Tables have `prevent_destroy` and ignore later `metadata` changes, because
 the provider replaces a table, and drops its data, on any schema change.
 Apply schema changes with an engine DDL step. Partitioning and sort order

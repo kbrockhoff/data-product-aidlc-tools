@@ -578,6 +578,7 @@ Each phase ends with something usable and its own pull request.
 | --- | --- |
 | Standards publish patch releases that change schemas | Vendored and pinned. Upgrades go through `tools/vendor_schemas.py` and review (NFR-006). |
 | `authztools report` needs its pinned toolchain and runs proofs, so it is slow | `--authz-bundle` reuses the bundle CI already produced, `--no-authz` skips it, and a missing toolchain degrades to the `ACC100` warning. |
+| `authztools` 0.1.1 Lake Formation output collides with `terraform-aws-lakehouse` (settings, plural tag resources, catalogs, keys, grants) | Research R6, option (A): adapt `authztools` upstream. Until then, do not deploy its Lake Formation output to a lakehouse account; tables stay fail closed. |
 | `dpspec` and `authztools` both write Lake Formation tag assignments | `authztools` owns Lake Formation (research R4, D4). The aws-lakehouse translator stops writing tag assignments for products whose policy has a `lakeformation` target, and lint checks the snapshot's table and column attributes against the contract. |
 | The AWS provider cannot set Iceberg schemas or column LF-tags on S3 Tables | R3 first. Report gaps as `unsupported`, which fails closed rather than writing partial grants. |
 | Strict profile rejects valid documents that use fields only the prose defines | Prose fields are listed explicitly in the build script, and each has a test. |
