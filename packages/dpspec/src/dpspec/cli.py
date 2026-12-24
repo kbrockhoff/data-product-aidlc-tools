@@ -122,12 +122,33 @@ def lint(
     fetch: Annotated[
         bool, typer.Option("--fetch", help="Fetch pinned contract sources from other repositories.")
     ] = False,
+    authz_bundle: Annotated[
+        list[Path] | None,
+        typer.Option(
+            "--authz-bundle",
+            help="An authztools report bundle (or its report.json) to read instead of running"
+            " authztools. Repeatable.",
+        ),
+    ] = None,
+    no_authz: Annotated[
+        bool, typer.Option("--no-authz", help="Do not run authztools; report ACC100.")
+    ] = False,
 ) -> None:
     """Validate schemas, references, policy, and neutrality. Works offline."""
+    from dpspec.rules.access_authz import AuthzOptions
+
     if not root.is_dir():
         raise _fail(f"{root} is not a directory")
+    if no_authz and authz_bundle:
+        raise _fail("--no-authz and --authz-bundle cannot be combined")
+    if no_authz:
+        authz = AuthzOptions("off")
+    elif authz_bundle:
+        authz = AuthzOptions("bundle", tuple(authz_bundle))
+    else:
+        authz = AuthzOptions("auto")
     try:
-        result = run_lint(root, fetch_refs=fetch)
+        result = run_lint(root, fetch_refs=fetch, authz=authz)
     except Exception as error:  # report tool failures as exit 2, never as findings
         raise _fail(f"internal error: {error}") from error
     failed = result.failed()

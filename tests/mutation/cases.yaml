@@ -311,3 +311,11 @@ cases:
 # Rules not covered here, with the test that covers them instead.
 not_covered:
   REF009: tests/unit/test_model.py::test_fetched_contract_with_wrong_id_is_ref009 (needs a fetched repository)
+  # These need an authztools report, and the suite lints without one (ACC100).
+  ACC002: tests/unit/test_access_authz.py::test_invalid_configuration_is_acc002 (needs authztools)
+  ACC010: tests/unit/test_access_authz.py::test_uncovered_role_is_acc010_and_extra_principal_is_acc011 (needs a report)
+  ACC011: tests/unit/test_access_authz.py::test_uncovered_role_is_acc010_and_extra_principal_is_acc011 (needs a report)
+  ACC012: tests/unit/test_access_authz.py::test_unmapped_access_level_is_acc012 (needs a report)
+  ACC101: tests/unit/test_access_authz.py::test_refused_run_without_report_is_acc101 (needs authztools)
+  ACC110: tests/unit/test_access_authz.py::test_findings_keep_their_level_and_location (needs a report)
+  ACC120: tests/unit/test_access_authz.py::test_failed_verdict_is_acc120 (needs a report)

@@ -2,8 +2,9 @@
 
 Fine-grained policies are authztools projects (authorization-sdlc-tools)
 stored in the product repository and referenced by their authztools.yaml.
-dpspec checks that each referenced file exists, and reports that the policies
-were not validated, because lint does not call authztools yet.
+dpspec checks that each referenced file exists (ACC001). Validation and the
+role match come from authztools (access_authz: ACC002, ACC010 to ACC012,
+ACC100, ACC101, ACC110, ACC120).
 
 When a project has a Lake Formation target, authztools tags and grants the
 contract's tables from its entity snapshot (research R4, decision D4), so the
@@ -19,6 +20,8 @@ from typing import Any, cast
 from dpspec.authz import AuthzError, LakeFormation, load_entities, load_lakeformation, load_project
 from dpspec.findings import Finding, Location, Severity
 from dpspec.model.resolve import Contract, Model, Product
+from dpspec.rules import access_authz
+from dpspec.rules.access_authz import AuthzOptions, Reference
 from dpspec.translate.helpers import (
     CLASSIFICATIONS,
     Component,
@@ -39,13 +42,12 @@ def _list(value: Json) -> list[Json]:
     return cast(list[Json], value) if isinstance(value, list) else []
 
 
-def check(model: Model) -> list[Finding]:
+def check(model: Model, authz: AuthzOptions | None = None) -> list[Finding]:
     findings: list[Finding] = []
     root = model.root.resolve()
+    references: dict[Path, Reference] = {}
     for product in model.products:
         base = model.root / product.directory
-        referenced = 0
-        first = None
         for doc in product.files.components:
             data = _dict(doc.data)
             if data.get("type") != "accessPolicy":
@@ -68,20 +70,21 @@ def check(model: Model) -> list[Finding]:
                         )
                     )
                     continue
-                referenced += 1
-                first = first or doc.location(at)
-                findings += _snapshot(model, product, doc, at, target)
-        if referenced:
-            findings.append(
-                Finding(
-                    "ACC100",
-                    Severity.WARNING,
-                    f"{referenced} access policy file(s) were not validated:"
-                    " authorization-sdlc-tools is not available",
-                    first,
-                    "Validate the policies with authorization-sdlc-tools when it is available.",
+                reference = references.setdefault(
+                    target,
+                    Reference(target, target.relative_to(root).as_posix(), doc.location(at)),
                 )
-            )
+                component = _component(product, doc)
+                if component is not None:
+                    for contract in _contracts(product, component):
+                        roles = _dict(contract.document.data).get("roles")
+                        where = contract.document.location("/roles" if roles else "")
+                        if all(c.id != contract.id for c, _ in reference.contracts):
+                            reference.contracts.append((contract, where))
+                findings += _snapshot(model, product, doc, at, target)
+    findings += access_authz.check(
+        model.root, list(references.values()), authz or AuthzOptions.off()
+    )
     return findings
 
 

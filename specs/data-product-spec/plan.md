@@ -168,6 +168,14 @@ Designed in research R4. Each policy reference names an `authztools.yaml`.
   `authz-bundle` artifact of the shared `authz-check.yml` workflow), and
   `--no-authz` skips the call. A missing CLI, a toolchain mismatch (exit 3) or
   `--no-authz` gives `ACC100`, with the reason in the message.
+  Only the `lint` command runs `authztools` by default; the library default
+  and the lint that `translate` and `test` run first do not, so they stay
+  fast and need no toolchain. `DPSPEC_AUTHZTOOLS` names the command when it is
+  not on `PATH`. A bundle counts only when its recorded `source-schema`,
+  `source-policy`, and `entity-snapshot` sha256 match the current files. The
+  reusable workflow's `authz-bundle-artifact` input downloads a bundle and
+  passes it. `authztools` 0.1.1 exits 1 without a report when it refuses a
+  target config; that is `ACC101` too.
 - Role match (FR-024): an ODCS role matches a principal of the Lake Formation
   target's `principal_type` with the same id, and its `access` must be an
   action in the target's `permissions` (`ACC012`). From `effective_access`, a

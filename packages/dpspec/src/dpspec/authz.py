@@ -61,6 +61,8 @@ class Project:
     path: Path  # the authztools.yaml
     entities: Path | None
     targets: tuple[Target, ...]
+    schema: Path | None = None
+    policies: Path | None = None
 
     def lakeformation(self) -> Target | None:
         """The first Lake Formation target by id, or None."""
@@ -71,7 +73,7 @@ def load_project(path: Path) -> Project:
     """The targets and entity snapshot an ``authztools.yaml`` names."""
     data = _yaml(path)
     base = path.parent
-    entities = data.get("entities")
+    entities, schema, policies = (data.get(k) for k in ("entities", "schema", "policies"))
     targets: list[Target] = []
     for target_id, raw in sorted(_dict(data.get("targets")).items()):
         spec = _dict(raw)
@@ -81,7 +83,13 @@ def load_project(path: Path) -> Project:
         targets.append(
             Target(str(target_id), kind, base / config if isinstance(config, str) else None)
         )
-    return Project(path, base / entities if isinstance(entities, str) else None, tuple(targets))
+    return Project(
+        path,
+        base / entities if isinstance(entities, str) else None,
+        tuple(targets),
+        base / schema if isinstance(schema, str) else None,
+        base / policies if isinstance(policies, str) else None,
+    )
 
 
 @dataclass(frozen=True)
@@ -106,6 +114,8 @@ class LakeFormation:
     table_type: str
     column_type: str
     tags: tuple[RankTag, ...]
+    principal_type: str = "User"
+    permissions: tuple[str, ...] = ()  # source actions mapped to LF permissions
 
     def rank_tag(self, level: str) -> RankTag | None:
         return next((t for t in self.tags if t.level == level), None)
@@ -129,7 +139,15 @@ def load_lakeformation(target: Target) -> LakeFormation:
         }
         if isinstance(attribute, str) and ranks and len(ranks) == len(values):
             tags.append(RankTag(str(key), str(spec.get("level")), attribute, ranks))
-    return LakeFormation(target.id, types["table"], types["column"], tuple(tags))
+    principal = data.get("principal_type")
+    return LakeFormation(
+        target.id,
+        types["table"],
+        types["column"],
+        tuple(tags),
+        principal if isinstance(principal, str) else "User",
+        tuple(sorted(str(k) for k in _dict(data.get("permissions")))),
+    )
 
 
 def load_entities(project: Project) -> dict[tuple[str, str], dict[str, Json]]:

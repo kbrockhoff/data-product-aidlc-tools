@@ -231,10 +231,33 @@ contract's classification (`ACC022`). A table's rank is the most restrictive
 of its columns and the access policy component's `sensitivity`. A snapshot
 lint cannot read is `ACC020`.
 
-Lint also checks that each referenced configuration exists (`ACC001`) and
-warns that the policies were not validated (`ACC100`). Run
-`authztools report --config <authztools.yaml> --out <dir>` yourself, or in CI
-with the shared `authz-check.yml` workflow from `authorization-aidlc-tools`.
+Lint also checks that each referenced configuration exists (`ACC001`), and
+validates it with `authztools` (spec FR-025):
+
+- `dpspec lint` runs `authztools config` (`ACC002`) and then
+  `authztools report` for each referenced configuration, from the repository
+  root. It needs `authztools` and its pinned toolchain; set
+  `DPSPEC_AUTHZTOOLS` to the command when it is not on `PATH`, for example
+  `uv run --project ../authorization-aidlc-tools authztools`. The proofs take
+  seconds to minutes.
+- `--authz-bundle <dir>` reads a report bundle instead, for example the
+  `authz-bundle` artifact of the shared `authz-check.yml` workflow. A bundle
+  counts only if its recorded schema, policies, and snapshot match the
+  current files. In the reusable `dpspec.yml` workflow, set
+  `authz-bundle-artifact` to the artifact's name.
+- `--no-authz` skips it. Without a report the policy is not validated
+  (`ACC100`, a warning that says why). `translate` and `test` never run
+  `authztools`.
+
+From the report, each `authztools` finding becomes `ACC110` at its own
+severity, and each other reason its verdict fails becomes `ACC120`; a run
+that `authztools` refuses is `ACC101`. The contract's ODCS roles are then
+matched against the report's effective access on the Lake Formation target:
+a role not granted its `access` on any contract table is `ACC010`, a
+principal with access that is not a role is `ACC011`, and an `access` value
+the target's `permissions` do not map is `ACC012`. Contracts without tables,
+such as an API contract, are not matched.
+
 Translators record classification and regulations, and report fine-grained
 policies as not translated (`TRN002`). A change to any file in the policy
 project's directory marks the product as changed.

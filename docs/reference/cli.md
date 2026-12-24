@@ -46,6 +46,8 @@ Validate schemas, references, policy, and neutrality. Works offline.
 | `ROOT` | argument | `.` | |
 | `--format`, `-f` | option | `text` | Output format. |
 | `--fetch` | option | `false` | Fetch pinned contract sources from other repositories. |
+| `--authz-bundle` | option |  | An authztools report bundle (or its report.json) to read instead of running authztools. Repeatable. |
+| `--no-authz` | option | `false` | Do not run authztools; report ACC100. |
 
 ## `dpspec standards`
 
