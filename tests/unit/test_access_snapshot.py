@@ -123,3 +123,34 @@ def test_no_check_without_a_lake_formation_target(repo: Path) -> None:
     )
     drop(repo, "Table", "consumption.customer_consents")
     assert acc(repo) == []
+
+
+def test_column_and_table_tags_may_use_different_rank_scales(repo: Path) -> None:
+    edit(
+        repo / POLICY / "targets/lakeformation.yaml",
+        "    level: column\n    attribute: classification\n"
+        "    values: {public: 0, internal: 1, confidential: 2}",
+        "    level: column\n    attribute: classification\n"
+        "    values: {public: 0, internal: 10, confidential: 20}",
+    )
+    data = entities(repo)
+    for e in data:
+        if e["uid"]["type"] == "Column":
+            e["attrs"]["classification"] *= 10
+    save(repo, data)
+    assert acc(repo) == []
+
+
+def test_non_string_physical_type_does_not_abort_lint(repo: Path) -> None:
+    edit(repo / CONTRACT, "physicalType: table", "physicalType: []")
+    result = lint(repo)
+    assert not any(f.rule_id == "ACC021" and "customers" in f.message for f in result.findings)
+
+
+def test_numeric_target_id_does_not_abort_lint(repo: Path) -> None:
+    edit(
+        repo / POLICY / "authztools.yaml",
+        "targets:\n  aws-lf:\n",
+        "targets:\n  123: {kind: other}\n  aws-lf:\n",
+    )
+    assert acc(repo) == []

@@ -76,6 +76,11 @@ class SchemaObject:
     def location(self, at: str | None = None) -> Location:
         return self.contract.document.location(self.pointer if at is None else at)
 
+    def is_table(self) -> bool:
+        """A table: physicalType table or missing. Any other value, even a list, is not."""
+        kind = self.data.get("physicalType")
+        return kind is None or kind == "table"
+
 
 def schema_objects(contract: Contract) -> list[SchemaObject]:
     found: list[SchemaObject] = []

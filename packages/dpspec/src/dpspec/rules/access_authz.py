@@ -43,7 +43,6 @@ CLI_ENV = (
     "DPSPEC_AUTHZTOOLS"  # command to run authztools, e.g. "uv run --project ../authz authztools"
 )
 LEVELS = {"error": Severity.ERROR, "warning": Severity.WARNING, "note": Severity.INFO}
-TABLE_TYPES = frozenset({"table", None})
 
 
 @dataclass(frozen=True)
@@ -102,7 +101,7 @@ def check(root: Path, references: list[Reference], options: AuthzOptions) -> lis
             findings.append(_not_validated(reference, "authztools was skipped (--no-authz)"))
             continue
         if options.mode == "bundle":
-            report = _from_bundles(reference, options.bundles)
+            report = _from_bundles(root, reference, options.bundles)
             if report is None:
                 findings.append(
                     _not_validated(reference, "no --authz-bundle matches its current files")
@@ -173,17 +172,34 @@ def _sha256(path: Path | None) -> str | None:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _from_bundles(reference: Reference, bundles: tuple[Path, ...]) -> dict[str, Json] | None:
+# Report input roles that are derived output (the target's plans), not sources.
+DERIVED_ROLES = frozenset({"target-plan"})
+
+
+def _from_bundles(
+    root: Path, reference: Reference, bundles: tuple[Path, ...]
+) -> dict[str, Json] | None:
+    """The first bundle whose report was made from the project's current files.
+
+    Every source file the report records must still have its recorded digest,
+    and the files dpspec knows the verdict depends on must be recorded.
+    """
     try:
         project = load_project(reference.config)
     except AuthzError:
         return None
-    wanted = {
-        "source-schema": _sha256(project.schema),
-        "source-policy": _sha256(project.policies),
-        "entity-snapshot": _sha256(project.entities),
+    wanted: dict[str, set[str | None]] = {
+        "source-schema": {_sha256(project.schema)},
+        "source-policy": {_sha256(project.policies)},
+        "entity-snapshot": {_sha256(project.entities)},
     }
-    if None in wanted.values():
+    if project.invariants is not None:
+        wanted["invariants"] = {_sha256(project.invariants)} | {
+            _sha256(e) for e in project.envelopes()
+        }
+    if any(t.config is not None for t in project.targets):
+        wanted["platform-model"] = {_sha256(t.config) for t in project.targets if t.config}
+    if any(None in digests for digests in wanted.values()):
         return None
     for bundle in bundles:
         path = bundle / "report.json" if bundle.is_dir() else bundle
@@ -192,12 +208,31 @@ def _from_bundles(reference: Reference, bundles: tuple[Path, ...]) -> dict[str, 
         except (OSError, UnicodeDecodeError, json.JSONDecodeError):
             continue
         recorded: dict[str, set[str]] = {}
+        current = True
         for item in _list(report.get("inputs")):
             entry = _dict(item)
-            recorded.setdefault(str(entry.get("role")), set()).add(str(entry.get("sha256")))
-        if all(digest in recorded.get(role, set()) for role, digest in wanted.items()):
+            role, digest = str(entry.get("role")), str(entry.get("sha256"))
+            recorded.setdefault(role, set()).add(digest)
+            if role not in DERIVED_ROLES and not _unchanged(
+                root, reference.config.parent, entry.get("path"), digest
+            ):
+                current = False
+        if current and all(
+            digests <= recorded.get(role, set()) for role, digests in wanted.items()
+        ):
             return report
     return None
+
+
+def _unchanged(root: Path, base: Path, recorded: Json, digest: str) -> bool:
+    """Whether a recorded source path still has its digest.
+
+    authztools records paths relative to the directory it ran in, so try the
+    project directory and the repository root.
+    """
+    if not isinstance(recorded, str):
+        return False
+    return any(_sha256(b / recorded) == digest for b in (base, root))
 
 
 # --- mapping a report ----------------------------------------------------------
@@ -315,7 +350,7 @@ def _roles(reference: Reference, report: dict[str, Json]) -> list[Finding]:
         names = [
             str(o.data.get("physicalName") or o.name)
             for o in schema_objects(contract)
-            if o.data.get("physicalType") in TABLE_TYPES
+            if o.is_table()
         ]
         if not names:
             continue  # no Lake Formation tables, for example an API contract

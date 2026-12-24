@@ -63,7 +63,6 @@ except PackageNotFoundError:  # pragma: no cover - running from a source tree
     __version__ = "0.0.0"
 
 DEFAULT_REGULATIONS = ("gdpr", "hipaa", "pci_dss")  # module governance_config default
-TABLE_TYPES = frozenset({"table", None})
 SECONDS = {
     "second": 1,
     "minute": 60,
@@ -385,6 +384,15 @@ class _Run:
                 f"tagged and granted by authztools project {table.tags_owner};"
                 " dpspec writes no LF-tags for this table",
             )
+            if self.domain is not None:
+                self.cover(
+                    f"domain LF-tag of {obj.name}",
+                    Category.OTHER,
+                    Status.APPROXIMATED,
+                    self.binding_location,
+                    f"the binding's domain {self.domain!r} is not written: authztools project"
+                    f" {table.tags_owner} owns this table's LF-tags; set the domain there",
+                )
             self._retention(table, obj, storage)
             return table if table.columns else None
         regulations: list[str] = access[0] if access else []
@@ -474,7 +482,7 @@ class _Run:
                 for obj in schema_objects(contract):
                     if only is not None and obj.name != only:
                         continue
-                    if obj.data.get("physicalType") not in TABLE_TYPES:
+                    if not obj.is_table():
                         continue
                     physical = obj.data.get("physicalName")
                     name = physical if isinstance(physical, str) and physical else obj.name

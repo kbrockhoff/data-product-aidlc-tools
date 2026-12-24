@@ -88,7 +88,6 @@ def check(model: Model, authz: AuthzOptions | None = None) -> list[Finding]:
     return findings
 
 
-TABLE_TYPES = frozenset({"table", None})
 Entities = dict[tuple[str, str], dict[str, Json]]
 
 
@@ -149,7 +148,7 @@ def _contract(
     column_tag = lakeformation.rank_tag("column")
     table_tag = lakeformation.rank_tag("table")
     for obj in schema_objects(contract):
-        if obj.data.get("physicalType") not in TABLE_TYPES:
+        if not obj.is_table():
             continue
         physical = obj.data.get("physicalName")
         name = physical if isinstance(physical, str) and physical else obj.name
@@ -164,7 +163,9 @@ def _contract(
             )
             continue
         for table in tables:
-            ranks: list[int] = []
+            # classification names, resolved through the table tag below: the column
+            # and table tags may rank the same names on different scales
+            classes: list[str] = []
             for pointer, prop in obj.properties():
                 column = prop.get("name")
                 if not isinstance(column, str):
@@ -180,13 +181,14 @@ def _contract(
                     continue
                 if column_tag is None:
                     continue
-                expected = _expected(prop.get("classification"), column_tag.values)
+                name = _classification(prop.get("classification"), column_tag.values)
+                expected = column_tag.rank(name)
                 if expected is None:
                     findings.append(
                         _unmapped(prop.get("classification"), column_tag.key, shown, where)
                     )
                     continue
-                ranks.append(expected)
+                classes.append(name)
                 findings += _compare(
                     entities[key],
                     column_tag.attribute,
@@ -198,14 +200,26 @@ def _contract(
                 )
             if table_tag is None:
                 continue
+            ranks: list[int] = []
+            unmapped = False
+            for name in dict.fromkeys(classes):
+                rank = table_tag.rank(name)
+                if rank is None:
+                    findings.append(_unmapped(name, table_tag.key, shown, obj.location()))
+                    unmapped = True
+                else:
+                    ranks.append(rank)
             sensitivity = component.spec.get("sensitivity")
             if isinstance(sensitivity, str):
                 rank = table_tag.rank(sensitivity)
                 if rank is None:
                     where = component.location("/spec/sensitivity")
                     findings.append(_unmapped(sensitivity, table_tag.key, shown, where))
-                    continue
-                ranks.append(rank)
+                    unmapped = True
+                else:
+                    ranks.append(rank)
+            if unmapped:
+                continue
             expected = max(ranks) if ranks else max(table_tag.values.values())
             findings += _compare(
                 entities[(lakeformation.table_type, table)],
@@ -219,11 +233,11 @@ def _contract(
     return findings
 
 
-def _expected(classification: Json, values: dict[str, int]) -> int | None:
-    """The rank for an ODCS classification; the highest when it is missing (FR-066)."""
+def _classification(classification: Json, values: dict[str, int]) -> str:
+    """An ODCS classification; the tag's highest-ranked value when it is missing (FR-066)."""
     if not isinstance(classification, str):
-        return max(values.values())
-    return values.get(classification)
+        return max(values, key=lambda n: values[n])
+    return classification
 
 
 def _missing(what: str, etype: str, shown: str, where: Location) -> Finding:

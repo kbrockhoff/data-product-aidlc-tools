@@ -38,6 +38,10 @@ def _dict(value: Json) -> dict[str, Json]:
     return cast(dict[str, Json], value) if isinstance(value, dict) else {}
 
 
+def _list(value: Json) -> list[Json]:
+    return cast(list[Json], value) if isinstance(value, list) else []
+
+
 def _yaml(path: Path) -> dict[str, Json]:
     try:
         loader: Json = YAML(typ="safe", pure=True)
@@ -63,19 +67,46 @@ class Project:
     targets: tuple[Target, ...]
     schema: Path | None = None
     policies: Path | None = None
+    invariants: Path | None = None
 
     def lakeformation(self) -> Target | None:
         """The first Lake Formation target by id, or None."""
         return next((t for t in self.targets if t.kind == LAKEFORMATION), None)
+
+    def envelopes(self) -> tuple[Path, ...]:
+        """The envelope policy files the invariants name, relative to the invariants file."""
+        if self.invariants is None:
+            return ()
+        try:
+            data = _yaml(self.invariants)
+        except AuthzError:
+            return ()
+        found: list[Path] = []
+        for invariant in _list(data.get("invariants")):
+            for check in _list(_dict(invariant).get("checks")):
+                envelope = _dict(check).get("envelope")
+                if isinstance(envelope, str):
+                    found.append(self.invariants.parent / envelope)
+        return tuple(dict.fromkeys(found))
+
+    def inputs(self) -> tuple[Path, ...]:
+        """Every file of the project that authztools reads, as far as dpspec knows them."""
+        named = [self.schema, self.policies, self.entities, self.invariants]
+        named += [t.config for t in self.targets]
+        files = [p for p in named if p is not None]
+        return tuple(dict.fromkeys([*files, *self.envelopes()]))
 
 
 def load_project(path: Path) -> Project:
     """The targets and entity snapshot an ``authztools.yaml`` names."""
     data = _yaml(path)
     base = path.parent
-    entities, schema, policies = (data.get(k) for k in ("entities", "schema", "policies"))
+    entities, schema, policies, invariants = (
+        data.get(k) for k in ("entities", "schema", "policies", "invariants")
+    )
     targets: list[Target] = []
-    for target_id, raw in sorted(_dict(data.get("targets")).items()):
+    # str keys: an unquoted numeric target id must not break the sort
+    for target_id, raw in sorted(_dict(data.get("targets")).items(), key=lambda i: str(i[0])):
         spec = _dict(raw)
         kind, config = spec.get("kind"), spec.get("config")
         if not isinstance(kind, str):
@@ -89,6 +120,7 @@ def load_project(path: Path) -> Project:
         tuple(targets),
         base / schema if isinstance(schema, str) else None,
         base / policies if isinstance(policies, str) else None,
+        base / invariants if isinstance(invariants, str) else None,
     )
 
 

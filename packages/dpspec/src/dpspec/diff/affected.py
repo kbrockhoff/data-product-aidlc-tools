@@ -6,7 +6,8 @@ or when a file its components point to elsewhere in the repository changes:
 transformation code (``spec.code.path``) and access policies
 (``spec.policies[].path``). An access policy is an authztools project: its
 ``authztools.yaml`` names the schema, policies, entities and target configs,
-so any file under the directory of that configuration counts.
+so any file under the directory of that configuration counts, and so does
+each file it names elsewhere, such as a shared ``../shared/entities.json``.
 A product is affected when it is changed or consumes, directly or through
 other products, a contract of an affected product. A change to dpspec.yaml
 affects every product; other files outside product directories, such as a
@@ -19,6 +20,7 @@ import posixpath
 from pathlib import Path
 from typing import Any, cast
 
+from dpspec.authz import AuthzError, load_project
 from dpspec.config import CONFIG_FILE
 from dpspec.diff.base import changed_files
 from dpspec.model.resolve import Model
@@ -51,7 +53,25 @@ def _referenced(model: Model) -> tuple[dict[str, set[str]], dict[str, set[str]]]
                 if path in policies:
                     directory = posixpath.dirname(relative) or "."
                     directories.setdefault(directory, set()).add(product.directory)
+                    for named in _project_inputs(model.root, relative):
+                        files.setdefault(named, set()).add(product.directory)
     return files, directories
+
+
+def _project_inputs(root: Path, config: str) -> list[str]:
+    """Root-relative files an authztools project names, inside the repository."""
+    try:
+        project = load_project(root / config)
+    except AuthzError:
+        return []
+    base = root.resolve()
+    found: list[str] = []
+    for path in project.inputs():
+        try:
+            found.append(path.resolve().relative_to(base).as_posix())
+        except ValueError:
+            continue  # outside the repository: no change can show it
+    return found
 
 
 def _under(path: str, directory: str) -> bool:

@@ -230,6 +230,18 @@ def test_authztools_lake_formation_target_takes_over_the_lf_tags(delegated: Path
     assert {e["status"] for e in owned} == {"approximated"}
 
 
+def test_binding_domain_is_reported_when_authztools_owns_the_tags(delegated: Path) -> None:
+    edit(delegated / BINDING, "  tenant: customers\n", "  tenant: customers\n  domain: customer\n")
+    run(delegated)
+    out = delegated / OUT
+    assert "resource " not in (out / "lf_tags.tf").read_text(encoding="utf-8")
+    coverage = json.loads((out / "dpspec-coverage.json").read_text(encoding="utf-8"))
+    domain = [e for e in coverage["coverage"] if e["feature"].startswith("domain LF-tag of")]
+    assert len(domain) == 3
+    assert {e["status"] for e in domain} == {"approximated"}
+    assert all("'customer' is not written" in e["reason"] for e in domain)
+
+
 def test_unknown_classification_does_not_fail_when_authztools_owns_the_tags(
     delegated: Path,
 ) -> None:

@@ -30,6 +30,18 @@ TABLES = (
     "consumption.customer_consents",
 )
 
+# Every source file of the example project, as authztools report records it.
+INPUTS = (
+    ("schema.cedarschema", "source-schema"),
+    ("policies.cedar", "source-policy"),
+    ("entities.json", "entity-snapshot"),
+    ("invariants.yaml", "invariants"),
+    ("envelopes/I1_clearance_table.cedar", "invariants"),
+    ("envelopes/I1_clearance_column.cedar", "invariants"),
+    ("envelopes/I1_clearance_row.cedar", "invariants"),
+    ("targets/lakeformation.yaml", "platform-model"),
+)
+
 FAKE = """
 import os, shutil, sys
 from pathlib import Path
@@ -79,21 +91,8 @@ def report(
         principals = {"customer-360-reader": ["describe", "read"]}
     return {
         "inputs": [
-            {
-                "path": f"{POLICY}/schema.cedarschema",
-                "role": "source-schema",
-                "sha256": sha(policy / "schema.cedarschema"),
-            },
-            {
-                "path": f"{POLICY}/policies.cedar",
-                "role": "source-policy",
-                "sha256": sha(policy / "policies.cedar"),
-            },
-            {
-                "path": f"{POLICY}/entities.json",
-                "role": "entity-snapshot",
-                "sha256": sha(policy / "entities.json"),
-            },
+            {"path": f"{POLICY}/{name}", "role": role, "sha256": sha(policy / name)}
+            for name, role in INPUTS
         ],
         "verdict": {"status": "fail" if reasons else "pass", "reasons": reasons or []},
         "findings": findings or [],
@@ -203,6 +202,35 @@ def test_stale_bundle_is_not_used(repo: Path, tmp_path: Path) -> None:
     (repo / POLICY / "policies.cedar").write_text("// changed\n", encoding="utf-8")
     [finding] = acc(repo, AuthzOptions("bundle", (path,)))
     assert finding.rule_id == "ACC100" and "no --authz-bundle matches" in finding.message
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["invariants.yaml", "envelopes/I1_clearance_row.cedar", "targets/lakeformation.yaml"],
+)
+def test_bundle_is_stale_when_any_source_changes(repo: Path, tmp_path: Path, name: str) -> None:
+    path = bundle(tmp_path, report(repo))
+    with (repo / POLICY / name).open("a", encoding="utf-8") as f:
+        f.write("\n# changed\n")
+    [finding] = acc(repo, AuthzOptions("bundle", (path,)))
+    assert finding.rule_id == "ACC100" and "no --authz-bundle matches" in finding.message
+
+
+def test_bundle_without_the_invariants_is_not_used(repo: Path, tmp_path: Path) -> None:
+    data = report(repo)
+    data["inputs"] = [i for i in data["inputs"] if i["role"] != "invariants"]
+    [finding] = acc(repo, AuthzOptions("bundle", (bundle(tmp_path, data),)))
+    assert finding.rule_id == "ACC100" and "no --authz-bundle matches" in finding.message
+
+
+def test_bundle_paths_may_be_relative_to_the_project(repo: Path, tmp_path: Path) -> None:
+    data = report(repo)
+    for item in data["inputs"]:
+        item["path"] = item["path"].removeprefix(f"{POLICY}/")
+    data["inputs"].append(
+        {"path": "plans/aws-lf/lf-plan.json", "role": "target-plan", "sha256": "0" * 64}
+    )
+    assert acc(repo, AuthzOptions("bundle", (bundle(tmp_path, data),))) == []
 
 
 # --- mapping a report --------------------------------------------------------------
