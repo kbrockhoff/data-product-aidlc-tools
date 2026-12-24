@@ -1,6 +1,7 @@
 # Access policy: the classification and regulations of the customer data, and
-# the purposes it may be used for. Fine-grained rules, such as row filters, are
-# defined with authorization-sdlc-tools in policies/ and referenced here.
+# the purposes it may be used for. Fine-grained rules, such as the billing
+# region row filter, are an authztools project (authorization-sdlc-tools) in
+# policies/customer-360/, referenced here by its authztools.yaml.
 apiVersion: dpspec/v1
 kind: DataComponent
 id: customer-access
@@ -17,4 +18,4 @@ spec:
     - order fulfilment
     - marketing with consent
   policies:
-    - path: policies/customer-360.policy.yaml
+    - path: policies/customer-360/authztools.yaml

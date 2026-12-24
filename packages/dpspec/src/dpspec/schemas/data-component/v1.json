@@ -498,7 +498,7 @@
           }
         },
         "policies": {
-          "description": "Fine-grained policy definitions (authorization-sdlc-tools), by path relative to the product directory. dpspec treats them as opaque.",
+          "description": "Fine-grained policy definitions, each an authztools.yaml configuration (authorization-sdlc-tools), by path relative to the product directory. dpspec does not interpret their contents.",
           "type": "array",
           "items": {
             "type": "object",

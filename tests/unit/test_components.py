@@ -60,14 +60,14 @@ def test_platform_values_are_allowed_in_bindings(repo: Path) -> None:
 
 
 def test_missing_policy_file_is_acc001(repo: Path) -> None:
-    (repo / "master-data/policies/customer-360.policy.yaml").unlink()
+    (repo / "master-data/policies/customer-360/authztools.yaml").unlink()
     assert rules(repo) == ["ACC001"]
 
 
 def test_policy_path_outside_repository_is_acc001(repo: Path) -> None:
     edit(
         repo / "master-data/components/customer-access.component.yaml",
-        "path: policies/customer-360.policy.yaml",
+        "path: policies/customer-360/authztools.yaml",
         "path: ../../../../etc/hosts",
     )
     assert rules(repo) == ["ACC001"]

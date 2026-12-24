@@ -1,0 +1,28 @@
+// Cedar schema for the Customer 360 tables (contract customer-360 3.0.0).
+//
+// Principals are Lake Formation IAM roles; each id is an ODCS role of the
+// contract. classification and clearance are ranks: public=0, internal=1,
+// confidential=2, from the ODCS classification of each table and column.
+// Rows are the slices of a table by billing region, so the region filter is
+// an ordinary authorization question.
+
+entity Domain enum ["customer"];
+entity Region enum ["NA", "EMEA", "APAC", "LATAM", "ALL"];
+
+entity User = {
+  clearance: Long,
+  regions: Set<Region>,
+};
+
+entity Database = { domain: Domain };
+entity Table in [Database] = {
+  database: Database,
+  classification: Long,
+  row_region_column?: String,
+};
+entity Column in [Table] = { table: Table, classification: Long };
+entity Row in [Table] = { table: Table, region: Region };
+
+action read appliesTo { principal: User, resource: [Table, Column, Row] };
+action describe appliesTo { principal: User, resource: [Table, Column] };
+action write appliesTo { principal: User, resource: [Table] };

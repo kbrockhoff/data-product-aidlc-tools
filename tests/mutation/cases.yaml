@@ -269,9 +269,9 @@ cases:
   - name: access policy file missing
     expect: [ACC001]
     ops:
-      - delete: {path: master-data/policies/customer-360.policy.yaml}
+      - delete: {path: master-data/policies/customer-360/authztools.yaml}
 
-  # No fault: the examples reference a policy file that cannot be validated yet.
+  # No fault: lint does not call authztools yet, so the policy is not validated.
   - name: access policies not validated
     expect: [ACC100]
     fails: false

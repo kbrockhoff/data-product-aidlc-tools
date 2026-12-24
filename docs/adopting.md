@@ -27,7 +27,7 @@ customer-360/
   contracts/customer-360.odcs.yaml  # ODCS 3.2.0
   components/*.component.yaml       # transformation, schedule, storage, access, observability
   bindings/<target>.<env>.yaml      # platform values: accounts, regions, tenants
-  policies/*.policy.yaml            # access policies, from authorization-sdlc-tools
+  policies/<name>/authztools.yaml   # access policy: an authztools project (authorization-sdlc-tools)
   tests/fixtures/<contract>/<object>.csv
   generated/<target>/<env>/         # translator output, committed
 ```
@@ -208,13 +208,26 @@ Cache the directory between CI runs.
 
 ## Access policies
 
-Fine-grained access policies, such as row filters, are written with
-`authorization-sdlc-tools` and stored in the product's `policies/` directory.
-An access policy component references them. Until `authorization-sdlc-tools`
-is available, lint checks only that each referenced file exists (`ACC001`)
-and warns that the policies were not validated (`ACC100`). Translators record
-classification and regulations, and report fine-grained policies as not
-translated (`TRN002`).
+Fine-grained access policies, such as row filters, are an `authztools`
+project (`authorization-sdlc-tools`) stored in the product's `policies/`
+directory: an `authztools.yaml` that names a Cedar schema, the policies, an
+entity snapshot, invariants, and one config per enforcement target. An access
+policy component references the `authztools.yaml`.
+[`examples/master-data/policies/customer-360`](../examples/master-data/policies/customer-360)
+is a complete project whose `authztools report` passes.
+
+Name each ODCS role of the contract as a principal in the entity snapshot,
+with the same id, and the contract's tables as `Table` entities whose ids end
+in `.<table name>`; lint will match them (research R4). `authztools` owns the
+Lake Formation LF-Tags, tag assignments, and grants of those tables.
+
+Today lint checks that each referenced configuration exists (`ACC001`) and
+warns that the policies were not validated (`ACC100`). Run
+`authztools report --config <authztools.yaml> --out <dir>` yourself, or in CI
+with the shared `authz-check.yml` workflow from `authorization-aidlc-tools`.
+Translators record classification and regulations, and report fine-grained
+policies as not translated (`TRN002`). A change to any file in the policy
+project's directory marks the product as changed.
 
 ## Translate
 

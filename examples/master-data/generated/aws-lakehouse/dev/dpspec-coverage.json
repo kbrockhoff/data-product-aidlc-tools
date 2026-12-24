@@ -22,7 +22,7 @@
       "category": "other",
       "status": "unsupported",
       "file": "master-data/components/customer-access.component.yaml",
-      "line": 12,
+      "line": 13,
       "pointer": "/spec",
       "reason": "applied by authorization-sdlc-tools, not by LF-tags"
     },
@@ -31,7 +31,7 @@
       "category": "classification",
       "status": "translated",
       "file": "master-data/components/customer-access.component.yaml",
-      "line": 13,
+      "line": 14,
       "pointer": "/spec/sensitivity",
       "reason": ""
     },
@@ -40,7 +40,7 @@
       "category": "classification",
       "status": "translated",
       "file": "master-data/components/customer-access.component.yaml",
-      "line": 13,
+      "line": 14,
       "pointer": "/spec/sensitivity",
       "reason": ""
     },
@@ -49,7 +49,7 @@
       "category": "classification",
       "status": "translated",
       "file": "master-data/components/customer-access.component.yaml",
-      "line": 13,
+      "line": 14,
       "pointer": "/spec/sensitivity",
       "reason": ""
     },
@@ -58,7 +58,7 @@
       "category": "access",
       "status": "translated",
       "file": "master-data/components/customer-access.component.yaml",
-      "line": 14,
+      "line": 15,
       "pointer": "/spec/regulations",
       "reason": ""
     },
@@ -67,7 +67,7 @@
       "category": "access",
       "status": "translated",
       "file": "master-data/components/customer-access.component.yaml",
-      "line": 14,
+      "line": 15,
       "pointer": "/spec/regulations",
       "reason": ""
     },
@@ -76,7 +76,7 @@
       "category": "access",
       "status": "translated",
       "file": "master-data/components/customer-access.component.yaml",
-      "line": 14,
+      "line": 15,
       "pointer": "/spec/regulations",
       "reason": ""
     },

@@ -13,7 +13,7 @@
       "category": "other",
       "status": "unsupported",
       "file": "master-data/components/customer-access.component.yaml",
-      "line": 12,
+      "line": 13,
       "pointer": "/spec",
       "reason": "applied by authorization-sdlc-tools, not by dbt"
     },
@@ -22,7 +22,7 @@
       "category": "access",
       "status": "approximated",
       "file": "master-data/components/customer-access.component.yaml",
-      "line": 13,
+      "line": 14,
       "pointer": "/spec/sensitivity",
       "reason": "dbt access protected limits ref() use, not data access"
     },
@@ -31,7 +31,7 @@
       "category": "access",
       "status": "approximated",
       "file": "master-data/components/customer-access.component.yaml",
-      "line": 13,
+      "line": 14,
       "pointer": "/spec/sensitivity",
       "reason": "dbt access protected limits ref() use, not data access"
     },
@@ -40,7 +40,7 @@
       "category": "access",
       "status": "approximated",
       "file": "master-data/components/customer-access.component.yaml",
-      "line": 13,
+      "line": 14,
       "pointer": "/spec/sensitivity",
       "reason": "dbt access protected limits ref() use, not data access"
     },
