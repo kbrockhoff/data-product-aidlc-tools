@@ -140,8 +140,8 @@ they used. SLA comparison converts units first, through a table covering
   `storage`, `accessPolicy`, or `observability`. Each type has its own
   subschema. None includes platform syntax (FR-006).
 - `accessPolicy` holds sensitivity, regulations, permitted purposes, and a list
-  of policy references. Each reference is a path inside the product repository
-  to an `authorization-sdlc-tools` definition (FR-008).
+  of policy references. Each reference is the path of an `authztools.yaml`
+  inside the product repository (FR-008, research R4).
 - `schemas/binding/v1.json` defines a binding: `target`, `environment`, a
   target-specific `settings` object validated by the translator's own schema,
   and `secretRefs`, whose values must look like references. A value that looks
@@ -154,14 +154,28 @@ they used. SLA comparison converts units first, through a table covering
 
 ### Access policy integration
 
-`ACC` rules check that each policy path exists and that the roles it covers
-match the contract's ODCS roles (FR-024). For content validation (FR-025),
-`dpspec` runs the `authorization-sdlc-tools` CLI when it is on `PATH`, parses
-its machine-readable output, and turns each result into an `ACC` finding. If
-the CLI is missing, lint reports `ACC100`, "policies not validated", as a
-warning. `authorization-sdlc-tools` is not implemented yet, so the MVP
-implements only the path check and `ACC100`. The role match and the call to
-its CLI wait for research item R4, which is deferred until it exists.
+Designed in research R4. Each policy reference names an `authztools.yaml`.
+
+- `ACC001` checks that the path exists and `ACC002` that
+  `authztools config --config <file>` accepts it. That call needs no
+  toolchain.
+- For content validation (FR-025), lint runs
+  `authztools report --config <file> --out <temp dir>` once per referenced
+  configuration when `authztools` is on `PATH`, and maps `report.json`:
+  each finding becomes `ACC110`, each failed verdict reason other than
+  `error-finding` becomes `ACC120`, and a refused run (exit 2) is `ACC101`.
+  `--authz-bundle <dir>` reads an existing bundle instead (for example the
+  `authz-bundle` artifact of the shared `authz-check.yml` workflow), and
+  `--no-authz` skips the call. A missing CLI, a toolchain mismatch (exit 3) or
+  `--no-authz` gives `ACC100`, with the reason in the message.
+- Role match (FR-024): an ODCS role matches a principal of the Lake Formation
+  target's `principal_type` with the same id, and its `access` must be an
+  action in the target's `permissions` (`ACC012`). From `effective_access`, a
+  role covers a contract when it has that action on at least one contract
+  table; a contract table matches a `Table` entity whose id ends in
+  `.<physicalName>`. An uncovered role is `ACC010`, and a principal with
+  access that is not a contract role is `ACC011`. These rules need a report;
+  without one, `ACC100` covers them.
 
 ### Diff
 
@@ -431,7 +445,7 @@ Each phase ends with something usable and its own pull request.
 | R1 | Can `datacontract-cli` lint and test ODCS 3.2.0 here, and is wrapping it cheaper than our own fixture runner? | A decision and a short write-up. If adopted, it is used for `test` only. Lint stays native, because it needs our positions and rule IDs. |
 | R2 | Which official schema files and draft versions do the three standards publish at the pinned versions? | `tools/vendor_schemas.py` and checksums |
 | R3 | Does the AWS provider version used by `terraform-aws-lakehouse` support Iceberg schemas on `aws_s3tables_table`, and LF-tags on its tables and columns? | A supported-feature table for the translator |
-| R4 | How does `authorization-sdlc-tools` name policy files, state covered roles, and report validation from the command line? | An interface note and an `ACC` rule design. Without it, FR-024 can check only that the path exists. |
+| R4 | How does `authorization-sdlc-tools` name policy files, state covered roles, and report validation from the command line? | An interface note and an `ACC` rule design. Decided 2026-12-24 (research R4). |
 | R5 | Which dbt-core version to pin, and how `data_tests` and model contracts handle the ODCS logical types | A type mapping table |
 
 ### Phase 1: Lint core (US1, P1)
@@ -449,7 +463,7 @@ Each phase ends with something usable and its own pull request.
 - `mappings.yaml` and the `LAY` rules.
 - Component and binding schemas, and component links from the technical layer.
 - `ACC` rules: policy path checks and the `ACC100` warning. The role match and
-  validation call wait for R4.
+  validation call (research R4) follow as a separate task.
 - Extend `examples/master-data` (Customer 360) into the acceptance product:
   it already has input ports and two contract-backed output ports, and it
   gains transformation, schedule, storage, and access policy components, two
@@ -545,7 +559,8 @@ Each phase ends with something usable and its own pull request.
 | Risk | Mitigation |
 | --- | --- |
 | Standards publish patch releases that change schemas | Vendored and pinned. Upgrades go through `tools/vendor_schemas.py` and review (NFR-006). |
-| `authorization-sdlc-tools` is not implemented yet, and may not offer a machine-readable CLI | R4 is deferred until it exists. Meanwhile, policy files are opaque to `dpspec`, and FR-025 falls back to the `ACC100` warning. |
+| `authztools report` needs its pinned toolchain and runs proofs, so it is slow | `--authz-bundle` reuses the bundle CI already produced, `--no-authz` skips it, and a missing toolchain degrades to the `ACC100` warning. |
+| `dpspec` and `authztools` both write Lake Formation tag assignments | `authztools` owns Lake Formation (research R4, D4). The aws-lakehouse translator stops writing tag assignments for products whose policy has a `lakeformation` target, and lint checks the snapshot's table and column attributes against the contract. |
 | The AWS provider cannot set Iceberg schemas or column LF-tags on S3 Tables | R3 first. Report gaps as `unsupported`, which fails closed rather than writing partial grants. |
 | Strict profile rejects valid documents that use fields only the prose defines | Prose fields are listed explicitly in the build script, and each has a test. |
 | Line numbers lost for findings in deeply nested or anchored YAML | Fall back to the nearest parent node with a position. Test with anchors and aliases. |

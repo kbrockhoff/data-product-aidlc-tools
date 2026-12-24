@@ -5,7 +5,10 @@
 **Status**: Draft (clarified 2026-12-09: questions 5, 6, and 7; amended
 2026-12-09: `authorization-sdlc-tools` not yet implemented, FR-024 role check
 deferred; amended 2026-12-09: FR-014 coverage and port-scoped SLA values;
-amended 2026-12-10: the reusable workflow lives in this repository)
+amended 2026-12-10: the reusable workflow lives in this repository; amended
+2026-12-24: `authorization-sdlc-tools` released as `authztools`, policies are
+referenced as `authztools.yaml` projects, FR-024 role check and FR-025
+validation defined, `authztools` owns Lake Formation tags and grants)
 **Input**: [intent.md](intent.md) (draft, 2026-12-07)
 
 ## Overview
@@ -45,7 +48,7 @@ Terms used throughout:
 | 4 | Import existing definitions? | Not in the MVP. |
 | 5 | Where does the reusable workflow live? | In this repository, as `.github/workflows/dpspec.yml`, next to the CLI it installs (FR-071, FR-074). Changed 2026-12-10; the earlier answer was `gh-aidlc-actions-workflows`. |
 | 6 | Cross-repository contract resolution | This repository has no real contracts. Products live in separate product repositories and use the tooling from here, so a product that consumes another team's output port references a contract in another repository. The MVP resolves those references as pinned git references (FR-022). A registry or catalog can be added later without changing product documents. |
-| 7 | Fine-grained access policy | The tooling for access policies comes from `authorization-sdlc-tools`. The policy definitions are stored in the product owner's repository, next to the product specifications this repository's tooling works on. Product specifications keep ODCS roles and classification and reference those policy files, but never define fine-grained rules themselves (FR-008, FR-024, FR-025). |
+| 7 | Fine-grained access policy | The tooling for access policies comes from `authorization-sdlc-tools`. The policy definitions are stored in the product owner's repository, next to the product specifications this repository's tooling works on. Product specifications keep ODCS roles and classification and reference those policy projects (`authztools.yaml`), but never define fine-grained rules themselves (FR-008, FR-024, FR-025). |
 | 8 | OpenLineage in the MVP? | Output only, and after the MVP. Comparing observed lineage with the specification is a later phase. |
 | 9 | Which SLA and quality dimensions can be compared automatically? | The ones in [Layer mappings](#layer-mappings). Any other dimension produces an informational finding that asks for manual review. |
 
@@ -241,8 +244,8 @@ install it from an allow list.
 - A contract used by an input port of one product and the output port of
   another, where the producer is in a different product repository, and the
   pinned reference points at a tag that has been deleted.
-- An access policy reference to a policy file that was moved or deleted in the
-  product repository, or a policy that covers roles the contract does not
+- An access policy reference to an `authztools.yaml` that was moved or deleted
+  in the product repository, or a policy that covers roles the contract does not
   declare.
 - An ODPI field the official schema accepts but the specification does not
   define, such as a misspelled nested key. The official ODPI 4.2 schema allows
@@ -289,8 +292,9 @@ install it from an allow list.
 - **FR-008**: Roles and classification MUST be expressed with ODCS roles and
   classification. The access policy component MUST state sensitivity,
   regulation, and permitted purpose, and MUST reference fine-grained access
-  policy definitions by their path in the same product repository. Those
-  definitions use the format and tooling of `authorization-sdlc-tools`. Row
+  policy definitions by the path of their `authztools.yaml` configuration in
+  the same product repository. Those definitions use the format and tooling of
+  `authorization-sdlc-tools` (`authztools`). Row
   filters, column masks, and similar rules MUST NOT be expressible in a
   component.
 - **FR-009**: Bindings MUST hold all platform values (account IDs, regions,
@@ -369,14 +373,16 @@ install it from an allow list.
 - **FR-023**: A finding MUST be suppressible only with a recorded reason, in the
   repository, and the suppression MUST be listed in JSON output.
 - **FR-024**: Lint MUST check that each access policy reference resolves to a
-  policy definition file in the same repository. Once `authorization-sdlc-tools`
-  defines how a policy states the roles it covers, lint MUST also check that
-  those roles match the ODCS roles in the contract.
+  valid `authztools.yaml` in the same repository. Where an `authztools` report
+  is available, lint MUST also check that every ODCS role in the contract is a
+  principal of the policy's Lake Formation target with the role's access level
+  on the contract's tables, and MUST report principals with access to those
+  tables that are not contract roles.
 - **FR-025**: Lint MUST NOT validate the contents of policy definitions itself.
-  Where `authorization-sdlc-tools` is installed, lint MUST call it to validate
-  the referenced policies and report its results as findings with their own
-  rule IDs. Where it is not installed, lint MUST report that the policies were
-  not validated.
+  Where `authztools` is installed, lint MUST call it (`authztools report`), or
+  read a report bundle it already produced, and report its findings and failed
+  verdict as findings with their own rule IDs. Where it is not installed, lint
+  MUST report that the policies were not validated.
 
 ### Command-line interface
 
@@ -543,10 +549,10 @@ install it from an allow list.
   repository.
 - Product repositories can read each other's repositories at pinned versions
   in CI.
-- `authorization-sdlc-tools` is not implemented yet (2026-12-09). Until it is,
-  lint checks only that policy files exist and reports them as not validated
-  (FR-025). When it is built, it is expected to let a policy file state which
-  roles it covers and to validate policies from the command line.
+- `authorization-sdlc-tools` is released as the `authztools` CLI
+  (`authz-aidlc-tools` 0.1.1, 2026-12-24). It does not declare covered roles;
+  they are derived from the `effective_access` section of its audit report
+  (research R4). Validation needs its pinned toolchain (`cedar`, `cvc5`).
 
 ## Out of Scope
 
@@ -570,6 +576,7 @@ install it from an allow list.
 - dbt, for `dbt parse` in translation tests.
 - `datacontract-cli`, if the evaluation adopts it.
 - GitHub Actions, which runs the reusable workflow.
-- `authorization-sdlc-tools`, the tooling for fine-grained access policies.
+- `authorization-sdlc-tools` (`authztools`), the tooling for fine-grained access
+  policies, which also owns Lake Formation LF-Tags, tag assignments, and grants.
 - Product repositories, which hold the real products, contracts, and access
   policy definitions.
