@@ -33,5 +33,5 @@ Issues = "https://github.com/kbrockhoff/data-product-aidlc-tools/issues"
 dbt = "dpspec_dbt:DbtTranslator"
 
 [build-system]
-requires = ["uv_build>=0.13,<0.14"]
+requires = ["uv_build>=0.13,<0.15"]
 build-backend = "uv_build"
