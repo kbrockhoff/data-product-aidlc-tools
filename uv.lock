@@ -352,7 +352,7 @@ wheels = [
 
 [[package]]
 name = "datacontract-cli"
-version = "1.2.12"
+version = "1.3.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "boto3" },
@@ -370,6 +370,7 @@ dependencies = [
     { name = "python-multipart" },
     { name = "pytz" },
     { name = "pyyaml" },
+    { name = "referencing" },
     { name = "requests" },
     { name = "rich" },
     { name = "ruamel-yaml" },
@@ -377,9 +378,9 @@ dependencies = [
     { name = "truststore" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/28/b6/a8aa3f5c710734439b1d8ff34d25cfe33dc3745acbccec74a4bd798871ce/datacontract_cli-1.2.12.tar.gz", hash = "sha256:a7c3fed245938e9d61084b9c1dcd29673e4ebb54642afce9c74751a986b480b4", size = 3745249, upload-time = "2026-12-03T07:14:56.926Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/55/7b/167045f53045c82d19f4bf30416a60e45319d9b3f7f9f93cdea683e78fca/datacontract_cli-1.3.1.tar.gz", hash = "sha256:39ed6331c14fd8bb3adbff11ce16ac8db571d034620946d4392f31a058416e34", size = 3838574, upload-time = "2026-12-22T13:05:20.26Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0d/c6/22cbf40e998db74af113da0166c08bea224398b8bb3d0124bd308a75beea/datacontract_cli-1.2.12-py3-none-any.whl", hash = "sha256:3cf14960560f2536d429ded3bf8c631305b6cd12be522ec07a44d380c64eef93", size = 3449354, upload-time = "2026-12-03T07:14:54.949Z" },
+    { url = "https://files.pythonhosted.org/packages/cf/ea/f6f3d7700465157ce8c47eb70570e776a39c6cd402c7136c49bc3cf03565/datacontract_cli-1.3.1-py3-none-any.whl", hash = "sha256:c29e421c230635b0674099757374926ccceabc2eeb7cfda2e64c17c03f28dbf5", size = 3492802, upload-time = "2026-12-22T13:05:17.732Z" },
 ]
 
 [package.optional-dependencies]
@@ -436,7 +437,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "datacontract-cli", extras = ["duckdb", "csv"], marker = "extra == 'test'", specifier = "~=1.2.12" },
+    { name = "datacontract-cli", extras = ["duckdb", "csv"], marker = "extra == 'test'", specifier = ">=1.2.12,<1.4.0" },
     { name = "jsonschema", specifier = ">=4.25" },
     { name = "pydantic", specifier = ">=2.11" },
     { name = "ruamel-yaml", specifier = ">=0.18" },
