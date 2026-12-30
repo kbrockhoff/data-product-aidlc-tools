@@ -36,7 +36,7 @@ Issues = "https://github.com/kbrockhoff/data-product-aidlc-tools/issues"
 
 [project.optional-dependencies]
 # Fixture and live tests run contract checks through datacontract-cli (research R1).
-test = ["datacontract-cli[duckdb,csv]~=1.2.12"]
+test = ["datacontract-cli[duckdb,csv]>=1.2.12,<1.4.0"]
 
 [project.scripts]
 dpspec = "dpspec.cli:app"
